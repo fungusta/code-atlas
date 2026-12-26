@@ -1,0 +1,3 @@
+# Draw the Map as blocks and each Flow as columns
+
+We prototyped the same Atlas four ways: a country map, a scrolling story, train lines, and blocks. We chose blocks, where the Map is a plain block diagram with straight arrows, and a Flow gives each Part a column with its steps running down the page. The country map looked the most distinctive but was hard to understand, because its curved lines were difficult to follow and its borders and sizes meant nothing. The rule we took from that is that position, size and arrows must each tell the reader something true, and anything that doesn't is left out, even at the cost of a plainer look.

@@ -1,0 +1,100 @@
+{
+  "format": 1,
+  "name": "Cat Type",
+  "line": "A tiny desktop cat that appears beside your pointer while you type, on Windows, macOS and Linux.",
+  "notCovered": "The advert videos, the packaging and release scripts, and the design notes in docs.",
+  "snapshot": { "date": "2026-12-25", "commit": "465942e", "version": "1.0.65" },
+  "parts": [
+    { "id": "overlay", "name": "The cat", "role": "people", "does": "appears while you type",
+      "line": "A small see-through window that floats above everything and disappears after you stop typing.",
+      "anchor": { "file": "cat_type.py", "symbol": "_show" } },
+    { "id": "settings", "name": "Settings window", "role": "people", "does": "where you change things",
+      "line": "Changes save by themselves, so there is no Save button.",
+      "anchor": { "file": "settings_window.py", "symbol": "SettingsWindow" },
+      "pieces": [
+        { "id": "wardrobe", "name": "Wardrobe", "line": "Dress the cat in what you have unlocked.", "anchor": { "file": "wardrobe_view.py", "symbol": "WardrobeView" } },
+        { "id": "guide", "name": "Mac setup guide", "line": "Walks Mac users through the permission the cat needs to notice typing.", "anchor": { "file": "permission_guide.py", "symbol": "PermissionGuideWindow" } }
+      ] },
+    { "id": "site", "name": "Website", "role": "people", "does": "where people download it",
+      "line": "A separate page that introduces the cat and links to the right download.",
+      "anchor": { "file": "site/index.html" } },
+    { "id": "keys", "name": "Key listener", "role": "trigger", "does": "notices every key press",
+      "line": "Tells the app that a key was pressed and which paw to move.",
+      "why": "It has to see each key to choose a paw, then throws the key away. Only the paw and the time are passed on, so what you type is never kept.",
+      "anchor": { "file": "cat_type.py", "symbol": "KeyboardMonitor" } },
+    { "id": "main", "name": "Main program", "role": "work", "does": "decides what happens next",
+      "line": "Wakes about 60 times a second, handles what happened, then shows or hides the cat.",
+      "why": "Nearly everything passes through this one large file, so start here when something behaves oddly.",
+      "anchor": { "file": "cat_type.py", "symbol": "CatTypeApp" },
+      "pieces": [
+        { "id": "loop", "name": "Main loop", "line": "Takes waiting events one by one, then updates the cat.", "anchor": { "file": "cat_type.py", "symbol": "_tick" } },
+        { "id": "pointer", "name": "Pointer tracker", "line": "Finds the pointer. On Windows, it also checks whether you are in a password field.", "anchor": { "file": "cat_type.py", "symbol": "PointerTracker" } },
+        { "id": "counts", "name": "Typing counts", "line": "Counts key presses by time. Never the text itself.", "anchor": { "file": "usage_metrics.py", "symbol": "UsageTracker" } },
+        { "id": "rewards", "name": "Rewards", "line": "Unlocks outfits as the counts grow.", "anchor": { "file": "achievements.py", "symbol": "AchievementTracker" } }
+      ] },
+    { "id": "look", "name": "Look and sound", "role": "work", "does": "draws the cat, plays paw taps",
+      "line": "Works out the cat's pose, draws it in its outfit, and plays the sounds.",
+      "anchor": { "file": "cat_animation.py", "symbol": "AnimationDirector" },
+      "pieces": [
+        { "id": "poses", "name": "Poses", "line": "Decides how the cat should be posed at this moment.", "anchor": { "file": "cat_animation.py", "symbol": "AnimationDirector" } },
+        { "id": "drawing", "name": "Drawing", "line": "Turns a pose, a cat style and an outfit into a picture.", "anchor": { "file": "cat_artwork.py", "symbol": "load_frame" } },
+        { "id": "sounds", "name": "Sounds", "line": "Soft taps as you type. Off unless you turn them on.", "anchor": { "file": "typing_sounds.py", "symbol": "TypingSounds" } }
+      ] },
+    { "id": "updater", "name": "Updater", "role": "work", "does": "finds and installs new versions",
+      "line": "Looks for a newer version, downloads it, checks it, and swaps it in.",
+      "why": "Each system replaces a running app differently, so Windows, macOS and Linux have their own installers.",
+      "anchor": { "file": "auto_update.py", "symbol": "UpdateService" },
+      "pieces": [
+        { "id": "finder", "name": "Find and download", "line": "Finds the newest version and refuses a download that does not match its checksum.", "anchor": { "file": "auto_update.py", "symbol": "UpdateService" } },
+        { "id": "installers", "name": "Installers", "line": "One way of swapping in the new version for each system.", "anchor": { "file": "platform_updater.py", "symbol": "WindowsInstaller" } }
+      ] },
+    { "id": "files", "name": "Saved files", "role": "memory", "does": "small files on your computer",
+      "line": "Everything the app remembers stays on your own computer.",
+      "anchor": { "file": "cat_settings.py", "symbol": "default_settings_path" },
+      "pieces": [
+        { "id": "f-settings", "name": "Settings", "line": "Your cat, its size, outfit and other choices.", "anchor": { "file": "cat_settings.py", "symbol": "SettingsStore" } },
+        { "id": "f-usage", "name": "Typing counts file", "line": "How many keys, by time. Saved every 50 keys or 30 seconds.", "anchor": { "file": "usage_metrics.py", "symbol": "UsageStore" } },
+        { "id": "f-rewards", "name": "Unlocked rewards", "line": "Kept separately, so a reward stays yours even if the counts drop.", "anchor": { "file": "achievements.py", "symbol": "AchievementStore" } }
+      ] },
+    { "id": "github", "name": "GitHub", "role": "outside", "does": "hosts each new version",
+      "line": "Holds the download files for every released version.",
+      "anchor": { "file": "auto_update.py", "symbol": "RELEASES_URL" } }
+  ],
+  "connections": [
+    { "from": "keys", "to": "main", "label": "a key was pressed", "line": "Puts a small note in a queue. The main loop picks it up on its next turn.", "anchor": { "file": "cat_type.py", "symbol": "_emit_key" } },
+    { "from": "main", "to": "overlay", "label": "show or hide", "line": "Moves the window to your pointer, and shows or hides it.", "anchor": { "file": "cat_type.py", "symbol": "_show" } },
+    { "from": "settings", "to": "main", "label": "your changes", "line": "Each change takes effect while you edit.", "anchor": { "file": "cat_type.py", "symbol": "apply_settings" } },
+    { "from": "settings", "to": "look", "label": "preview", "line": "Uses the same drawing code as the real cat, so the preview matches.", "anchor": { "file": "settings_window.py", "symbol": "load_frame" } },
+    { "from": "main", "to": "look", "label": "next picture", "line": "Asks for the pose and picture to show now.", "anchor": { "file": "cat_type.py", "symbol": "_frame_state" } },
+    { "from": "main", "to": "updater", "label": "check and install", "line": "Looks for updates in the background, so the cat never freezes.", "anchor": { "file": "cat_type.py", "symbol": "check_for_updates" } },
+    { "from": "main", "to": "files", "label": "read and save", "line": "Reads everything at the start and saves as things change.", "anchor": { "file": "cat_type.py", "symbol": "settings_store" } },
+    { "from": "updater", "to": "files", "label": "update notes", "line": "Remembers when it last checked, and keeps the download until it is installed.", "anchor": { "file": "auto_update.py", "symbol": "UpdateStateStore" } },
+    { "from": "updater", "to": "github", "label": "newest version", "line": "Asks which version is newest, then downloads it if you say so.", "anchor": { "file": "auto_update.py", "symbol": "RELEASES_URL" } },
+    { "from": "site", "to": "github", "label": "download links", "line": "The download buttons go straight to the newest files on GitHub.", "anchor": { "file": "site/js/logic.js", "symbol": "RELEASE_BASE" } }
+  ],
+  "flows": [
+    { "id": "type", "name": "Press a key", "line": "From a key press to a cat beside your pointer.",
+      "anchor": { "file": "cat_type.py", "symbol": "_handle_key_activity" },
+      "whatIfs": [{ "id": "password", "question": "What if it is a password field on Windows?" }],
+      "steps": [
+        { "id": "t1", "at": "keys", "title": "Notice the key", "text": "Only which paw to move is passed on, never the letter." },
+        { "id": "t2", "at": "loop", "title": "Pick it up", "text": "The {main|main loop} runs about 60 times a second, so this feels instant.", "carries": "a key was pressed" },
+        { "id": "t3", "at": "counts", "title": "Count it", "text": "One more key is added to the total, and the app checks whether that unlocks a new outfit.", "carries": "one more key" },
+        { "id": "t4", "at": "pointer", "title": "Is it safe to appear?", "text": "Looks for the pointer and, on Windows, for a password field.", "carries": "where to appear" },
+        { "id": "t5", "at": "poses", "title": "Choose the pose", "text": "The paw on that side goes down. Fast typing makes the cat excited.", "carries": "which paw", "when": { "password": false } },
+        { "id": "t6", "at": "overlay", "from": "loop", "title": "Show the cat", "text": "It appears beside your pointer and disappears after you stop.", "carries": "picture", "when": { "password": false } },
+        { "id": "t7", "at": "overlay", "from": "loop", "title": "Stay hidden", "text": "The cat hides at once, and the paw sounds stay silent too.", "carries": "hide", "bad": true, "when": { "password": true } }
+      ] },
+    { "id": "update", "name": "Update the app", "line": "From a new release to the new version running.",
+      "anchor": { "file": "auto_update.py", "symbol": "UpdateService" },
+      "whatIfs": [{ "id": "damaged", "question": "What if the download is damaged?" }],
+      "steps": [
+        { "id": "u1", "at": "loop", "title": "Time to check", "text": "The app checks by itself now and then, or when you ask." },
+        { "id": "u2", "at": "finder", "title": "Ask what is newest", "text": "It reads the version from where GitHub's “latest” link leads, without downloading a page.", "carries": "check now" },
+        { "id": "u3", "at": "github", "title": "Send the files", "text": "This waits until you choose Update. The new version comes with a list of checksums, which work like fingerprints for files.", "carries": "newest version" },
+        { "id": "u4", "at": "finder", "title": "Check the fingerprint", "text": "The download must match its listed checksum exactly.", "carries": "download", "when": { "damaged": false } },
+        { "id": "u5", "at": "finder", "title": "Refuse the download", "text": "The checksum does not match, so nothing is installed and the version you have keeps running.", "carries": "download", "bad": true, "when": { "damaged": true } },
+        { "id": "u6", "at": "installers", "title": "Swap in the new version", "text": "When you agree to restart, the installer waits for the app to close, replaces it and opens it again.", "carries": "checked file", "when": { "damaged": false } }
+      ] }
+  ]
+}

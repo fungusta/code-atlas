@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "name": "Updater",
+  "line": "How Cat Type finds a newer version, gets it ready while you type, and swaps it in when you choose to restart.",
+  "notCovered": "The optional Mac script that installs every release by itself (scripts/macos_auto_download.sh), and how releases are built and signed.",
+  "snapshot": { "date": "2026-12-25", "commit": "465942e", "version": "1.0.65" },
+  "parts": [
+    { "id": "buttons", "name": "Update buttons", "role": "people", "does": "where you say yes",
+      "line": "Nothing is downloaded or installed until you choose it here.",
+      "why": "Updates used to interrupt with a pop-up. The design notes say updating should be on the person's terms.",
+      "anchor": { "file": "cat_type.py", "symbol": "primary_update_action" },
+      "pieces": [
+        { "id": "settings-link", "name": "Settings link", "line": "One link that changes from “Check for updates” to “Update” to “Restart to update”.", "anchor": { "file": "settings_window.py", "symbol": "_refresh_update_footer" } },
+        { "id": "tray-item", "name": "Tray menu item", "line": "Appears only when there is an update to act on.", "anchor": { "file": "cat_type.py", "symbol": "_update_menu_label" } }
+      ] },
+    { "id": "timer", "name": "Daily timer", "role": "trigger", "does": "starts a quiet check",
+      "line": "Looks 2 seconds after the app opens and then every hour, but skips the check if one succeeded in the last 24 hours.",
+      "anchor": { "file": "cat_type.py", "symbol": "_schedule_periodic_update_check" } },
+    { "id": "control", "name": "Update control", "role": "work", "does": "decides what to offer",
+      "line": "Keeps track of where the update has got to, and tells the buttons what to show.",
+      "anchor": { "file": "cat_type.py", "symbol": "_initialize_update_controller" },
+      "pieces": [
+        { "id": "worker", "name": "Background worker", "line": "Does the slow jobs one at a time, so the cat never freezes.", "anchor": { "file": "cat_type.py", "symbol": "_DaemonUpdateRunner" } },
+        { "id": "progress", "name": "Progress and errors", "line": "Turns news from the worker into what the buttons say, including “try again” after a failure.", "anchor": { "file": "cat_type.py", "symbol": "_handle_update_event" } },
+        { "id": "report", "name": "Failure report", "line": "When the app opens, tells you if the last update you chose did not take effect.", "anchor": { "file": "cat_type.py", "symbol": "_report_failed_update_install" } }
+      ] },
+    { "id": "finder", "name": "Find and download", "role": "work", "does": "gets a file it can trust",
+      "line": "Finds the newest version and accepts a download only if its checksum matches.",
+      "why": "The checksum list comes from the same place as the download, so it catches damage and mix-ups, not a break-in at GitHub.",
+      "anchor": { "file": "auto_update.py", "symbol": "UpdateService" },
+      "pieces": [
+        { "id": "newest", "name": "Newest version", "line": "Follows GitHub's “latest” link and reads the version from the address it ends at.", "why": "GitHub's official way for programs to ask is limited to 60 requests an hour, and often failed in practice.", "anchor": { "file": "auto_update.py", "symbol": "RELEASES_URL" } },
+        { "id": "checksums", "name": "Checksum list", "line": "If your system's file is not on the list yet, the update is not offered.", "why": "A button that then fails is worse than no button, say the design notes.", "anchor": { "file": "auto_update.py", "symbol": "_expected_checksum" } },
+        { "id": "download", "name": "Download", "line": "Saves to a temporary file and renames it only after every check passes.", "anchor": { "file": "auto_update.py", "symbol": "download_verified" } }
+      ] },
+    { "id": "installers", "name": "Installers", "role": "work", "does": "prepare the new version",
+      "line": "One for each system. Each gets the new version ready while the app is still running.",
+      "anchor": { "file": "platform_updater.py" },
+      "pieces": [
+        { "id": "win", "name": "Windows", "line": "Has little to prepare, because the download is itself an installer.", "anchor": { "file": "platform_updater.py", "symbol": "WindowsControllerInstaller" } },
+        { "id": "mac", "name": "Mac", "line": "Copies the new app beside the old one, and accepts it only if Cat Type's developer signed it.", "anchor": { "file": "macos_updater.py", "symbol": "MacBundleInstaller" } },
+        { "id": "linux", "name": "Linux", "line": "Unpacks the new program beside the old one.", "anchor": { "file": "platform_updater.py", "symbol": "LinuxPortableInstaller" } },
+        { "id": "manual", "name": "Cannot self-update", "line": "Copies run from source code only get a link to download the new version by hand.", "anchor": { "file": "cat_type.py", "symbol": "_UnavailableUpdateInstaller" } }
+      ] },
+    { "id": "swappers", "name": "Swap helpers", "role": "work", "does": "replace the app once it closes",
+      "line": "Small separate programs that wait for Cat Type to close, replace it, and open it again.",
+      "why": "They run outside the app, so they can carry on after it has closed.",
+      "anchor": { "file": "packaging" },
+      "pieces": [
+        { "id": "win-setup", "name": "Windows setup", "line": "Asks Cat Type to close, waits about 5 seconds, then installs. It may force the app to close.", "anchor": { "file": "packaging/CatType.iss", "symbol": "PrepareToInstall" } },
+        { "id": "mac-helper", "name": "Mac helper", "line": "Swaps the old and new app in a single step where the disk allows it.", "anchor": { "file": "packaging/macos_update_helper.c", "symbol": "wait_for_exit" } },
+        { "id": "linux-script", "name": "Linux script", "line": "Keeps the old version until the new one has run for 5 seconds.", "anchor": { "file": "platform_updater.py", "symbol": "LINUX_HELPER_SOURCE" } }
+      ] },
+    { "id": "disk", "name": "Update files", "role": "memory", "does": "what is kept between steps",
+      "line": "What the updater keeps on your computer while it works.",
+      "anchor": { "file": "auto_update.py", "symbol": "UpdateStateStore" },
+      "pieces": [
+        { "id": "notes", "name": "Update notes", "line": "When the last check succeeded, and which version you last tried to install.", "anchor": { "file": "auto_update.py", "symbol": "UpdateStateStore" } },
+        { "id": "cache", "name": "Download folder", "line": "Holds the checked download. The app does not delete it afterwards; the next update replaces it.", "anchor": { "file": "auto_update.py", "symbol": "cache_dir" } },
+        { "id": "prepared", "name": "Prepared copy", "line": "On Mac and Linux, the new version waiting beside the old one. Thrown away if you quit instead of restarting.", "anchor": { "file": "cat_type.py", "symbol": "_discard_update_on_shutdown" } }
+      ] },
+    { "id": "github", "name": "GitHub", "role": "outside", "does": "hosts each new version",
+      "line": "Holds the files and the checksum list for every released version.",
+      "anchor": { "file": "auto_update.py", "symbol": "RELEASE_DOWNLOAD_URL_PREFIX" } }
+  ],
+  "connections": [
+    { "from": "buttons", "to": "control", "label": "your choice", "line": "The same button checks, updates or restarts, depending on how far the update has got.", "anchor": { "file": "cat_type.py", "symbol": "primary_update_action" } },
+    { "from": "timer", "to": "control", "label": "time to check", "line": "Never opens a window or interrupts you.", "anchor": { "file": "cat_type.py", "symbol": "check_for_updates" } },
+    { "from": "control", "to": "finder", "label": "check, download", "line": "Asks in the background, and hears back about progress.", "anchor": { "file": "cat_type.py", "symbol": "download_update" } },
+    { "from": "control", "to": "installers", "label": "prepare, start", "line": "Prepares right after the download, but starts the swap only when you choose to restart.", "anchor": { "file": "cat_type.py", "symbol": "restart_to_update" } },
+    { "from": "control", "to": "disk", "label": "notes", "line": "Notes each successful check and the version being installed.", "anchor": { "file": "auto_update.py", "symbol": "record_install_attempt" } },
+    { "from": "finder", "to": "github", "label": "version, files", "line": "Always over a secure connection, and refuses to be sent to an insecure one.", "anchor": { "file": "auto_update.py", "symbol": "_require_https_final_url" } },
+    { "from": "finder", "to": "disk", "label": "checked download", "line": "Only a complete file with the right checksum gets its final name.", "anchor": { "file": "auto_update.py", "symbol": "download_verified" } },
+    { "from": "installers", "to": "disk", "label": "prepared copy", "line": "Opens the checked download, and on Mac and Linux puts the new version beside the old one.", "anchor": { "file": "macos_updater.py", "symbol": "prepare" } },
+    { "from": "installers", "to": "swappers", "label": "take over", "line": "Starts the helper as a separate program just before Cat Type closes.", "anchor": { "file": "platform_updater.py", "symbol": "WindowsInstaller" } },
+    { "from": "swappers", "to": "control", "label": "open again", "line": "Opens Cat Type again after the swap.", "anchor": { "file": "packaging/macos_update_helper.c", "symbol": "relaunch" } }
+  ],
+  "flows": [
+    { "id": "prepare", "name": "Get the update ready", "line": "From choosing Update to being offered a restart, while you keep typing.",
+      "anchor": { "file": "cat_type.py", "symbol": "download_update" },
+      "whatIfs": [{ "id": "drop", "question": "What if the internet drops halfway?" }],
+      "steps": [
+        { "id": "p1", "at": "settings-link", "title": "Choose Update", "text": "The tray menu offers the same choice." },
+        { "id": "p2", "at": "worker", "title": "Start in the background", "text": "The cat keeps working. The link shows how much has arrived.", "carries": "your choice" },
+        { "id": "p3", "at": "download", "title": "Ask for the file", "text": "It arrives in small pieces and goes into a temporary file.", "carries": "version to get" },
+        { "id": "p4", "at": "github", "title": "Send the file", "text": "GitHub sends the one file made for your system.", "carries": "file request" },
+        { "id": "p5", "at": "download", "title": "Throw the half away", "text": "After an error, or 10 seconds of silence, the temporary file is deleted. The next try starts from the beginning.", "carries": "half a file", "bad": true, "when": { "drop": true } },
+        { "id": "p6", "at": "progress", "title": "Offer another try", "text": "The version you have is untouched. The link says “Update failed. Try again”.", "carries": "what went wrong", "bad": true, "when": { "drop": true } },
+        { "id": "p7", "at": "cache", "from": "finder", "title": "Keep the checked file", "text": "Its checksum matches, so it gets its final name.", "carries": "checked download", "when": { "drop": false } },
+        { "id": "p8", "at": "installers", "from": "worker", "title": "Prepare it", "text": "Done now so that restarting is quick. On a Mac this can take tens of seconds.", "carries": "checked download", "when": { "drop": false } },
+        { "id": "p9", "at": "progress", "title": "Say it is ready", "text": "A notification appears, and the link becomes “Restart to update”.", "carries": "ready", "when": { "drop": false } }
+      ] },
+    { "id": "swap", "name": "Restart to update", "line": "From choosing Restart to the new version running.",
+      "anchor": { "file": "cat_type.py", "symbol": "restart_to_update" },
+      "whatIfs": [
+        { "id": "system", "question": "Which system are you on?", "options": ["Windows", "Mac", "Linux"] },
+        { "id": "fails", "question": "What if the swap fails?" }
+      ],
+      "steps": [
+        { "id": "s1", "at": "settings-link", "title": "Choose Restart", "text": "If you quit instead, the prepared copy is thrown away and offered again later." },
+        { "id": "s2", "at": "control", "title": "Hand over", "text": "If the handover itself fails, Cat Type stays open and offers the update again.", "carries": "your choice" },
+        { "id": "s3", "at": "installers", "title": "Start the helper", "text": "It is a separate program, so it keeps going when Cat Type closes.", "carries": "prepared version" },
+        { "id": "s4", "at": "notes", "from": "control", "title": "Note the version", "text": "The next time the app opens, it can tell whether this update really happened. Then Cat Type closes.", "carries": "version being tried" },
+        { "id": "s5", "at": "win-setup", "from": "installers", "title": "Install over the old one", "text": "Runs silently once Cat Type has closed.", "carries": "take over", "when": { "system": [0] } },
+        { "id": "s6", "at": "mac-helper", "from": "installers", "title": "Swap the two apps", "text": "Waits up to 5 minutes for Cat Type to close, then swaps old and new.", "carries": "take over", "when": { "system": [1] } },
+        { "id": "s7", "at": "linux-script", "from": "installers", "title": "Move the new one in", "text": "Waits up to 5 minutes for Cat Type to close, sets the old version aside, and starts the new one.", "carries": "take over", "when": { "system": [2] } },
+        { "id": "s8", "at": "win-setup", "title": "Stop there", "text": "The setup reopens Cat Type only after a successful install, so you may have to open it yourself.", "bad": true, "when": { "system": [0], "fails": true } },
+        { "id": "s9", "at": "mac-helper", "title": "Put the old app back", "text": "If the old app was already moved aside, it is moved back and opened again.", "bad": true, "when": { "system": [1], "fails": true } },
+        { "id": "s10", "at": "linux-script", "title": "Put the old version back", "text": "This also happens if the new version stops within its first 5 seconds.", "bad": true, "when": { "system": [2], "fails": true } },
+        { "id": "s11", "at": "report", "title": "Tell you it failed", "text": "The next time the old version opens, it sees the note and gives you a link to download the update by hand.", "carries": "old version opens", "bad": true, "when": { "fails": true } },
+        { "id": "s12", "at": "control", "title": "Carry on in the new version", "text": "Cat Type opens again, now up to date.", "carries": "new version opens", "when": { "fails": false } }
+      ] }
+  ]
+}

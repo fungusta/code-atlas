@@ -1,0 +1,954 @@
+{
+  "format": 1,
+  "name": "Code Atlas",
+  "line": "A Claude Code skill that turns any codebase into a clickable picture you can explore and ask questions on.",
+  "notCovered": "The throwaway prototype, the two sample atlases, the tests, the page's styling, and exploring one area further.",
+  "snapshot": {
+    "date": "2026-12-25"
+  },
+  "parts": [
+    {
+      "id": "page",
+      "name": "Atlas page",
+      "role": "people",
+      "does": "shows the picture and takes questions",
+      "line": "One ready-made page that draws every atlas the same way, whatever the codebase.",
+      "why": "The agent writes only plain data, which never runs as code, so text from an unfamiliar codebase cannot run anything here.",
+      "anchor": {
+        "file": "skill/page/app.js"
+      },
+      "pieces": [
+        {
+          "id": "map",
+          "name": "Map",
+          "line": "Draws the main parts as blocks joined by straight arrows.",
+          "why": "Four prototypes were compared. A country map looked the most distinctive but was hard to understand, so plain blocks were chosen.",
+          "anchor": {
+            "file": "skill/page/map.js",
+            "symbol": "drawMap"
+          }
+        },
+        {
+          "id": "flowview",
+          "name": "Flow view",
+          "line": "Gives each part a column and runs the steps down the page, with switches for what-ifs.",
+          "anchor": {
+            "file": "skill/page/flow.js",
+            "symbol": "drawFlow"
+          }
+        },
+        {
+          "id": "asking",
+          "name": "Select and ask",
+          "line": "Lets a person click anything, type a question, and later read the answer in the list of questions.",
+          "anchor": {
+            "file": "skill/page/ask.js",
+            "symbol": "makeAsk"
+          }
+        },
+        {
+          "id": "news",
+          "name": "Keeping up",
+          "line": "Asks the server for changes every 3 seconds while the page is in view.",
+          "anchor": {
+            "file": "skill/page/app.js",
+            "symbol": "reload"
+          }
+        }
+      ]
+    },
+    {
+      "id": "guide",
+      "name": "Claude's instructions",
+      "role": "people",
+      "does": "what Claude follows after /code-atlas",
+      "line": "Written instructions, not a program: Claude reads the code, writes the explanation and answers the questions.",
+      "why": "Software that parses code would be stricter, but needs separate support for every language. An explanation that is sometimes imprecise was accepted.",
+      "anchor": {
+        "file": "skill/SKILL.md"
+      },
+      "pieces": [
+        {
+          "id": "jobs",
+          "name": "The three jobs",
+          "line": "Says what to do to make or reopen an atlas, answer questions, or explore one area further.",
+          "anchor": {
+            "file": "skill/SKILL.md"
+          }
+        },
+        {
+          "id": "format",
+          "name": "Content format",
+          "line": "Describes the file Claude writes, its length limits and how to word things.",
+          "anchor": {
+            "file": "skill/CONTENT.md"
+          }
+        }
+      ]
+    },
+    {
+      "id": "commands",
+      "name": "Commands",
+      "role": "work",
+      "does": "the one program Claude runs",
+      "line": "A single command-line program with seven commands, such as status, check, open and answer.",
+      "anchor": {
+        "file": "skill/scripts/atlas.mjs",
+        "symbol": "main"
+      },
+      "pieces": [
+        {
+          "id": "status",
+          "name": "Status",
+          "line": "Says whether an atlas exists, what changed since, and whether to update it or start fresh.",
+          "anchor": {
+            "file": "skill/scripts/atlas.mjs",
+            "symbol": "status"
+          }
+        },
+        {
+          "id": "start",
+          "name": "Start",
+          "line": "Creates the .atlas folder and hides it from git on this computer only.",
+          "why": "It uses git's private ignore list, so the project's own files are never touched.",
+          "anchor": {
+            "file": "skill/scripts/atlas.mjs",
+            "symbol": "start"
+          }
+        },
+        {
+          "id": "archive",
+          "name": "Archive",
+          "line": "Puts the current atlas and its answered questions aside, and keeps the waiting ones for the next atlas.",
+          "anchor": {
+            "file": "skill/scripts/atlas.mjs",
+            "symbol": "archive"
+          }
+        }
+      ]
+    },
+    {
+      "id": "checker",
+      "name": "Checker",
+      "role": "work",
+      "does": "refuses an atlas with mistakes in it",
+      "line": "Confirms the content is complete, points to code that exists, and can be drawn clearly.",
+      "why": "It cannot tell whether an explanation is true, only that what it points to is there.",
+      "anchor": {
+        "file": "skill/scripts/check.mjs",
+        "symbol": "checkAll"
+      }
+    },
+    {
+      "id": "server",
+      "name": "Page server",
+      "role": "work",
+      "does": "serves the page and saves questions",
+      "line": "A small web server that only this computer can reach, and that stops by itself after four unused hours.",
+      "anchor": {
+        "file": "skill/scripts/serve.mjs",
+        "symbol": "makeServer"
+      },
+      "pieces": [
+        {
+          "id": "opening",
+          "name": "Opening",
+          "line": "Reuses the server already showing this codebase, or starts one on the first free port from 4177.",
+          "anchor": {
+            "file": "skill/scripts/serve.mjs",
+            "symbol": "open"
+          }
+        },
+        {
+          "id": "guard",
+          "name": "Guard",
+          "line": "Accepts questions only from the atlas page itself, and refuses requests sent to any other address name.",
+          "why": "Without it, another website open in the same browser could read or add questions.",
+          "anchor": {
+            "file": "skill/scripts/serve.mjs",
+            "symbol": "makeServer"
+          }
+        },
+        {
+          "id": "reader",
+          "name": "Reader",
+          "line": "Checks the content whenever its file changes, and shows it only if it passes.",
+          "anchor": {
+            "file": "skill/scripts/serve.mjs",
+            "symbol": "makeReader"
+          }
+        }
+      ]
+    },
+    {
+      "id": "layout",
+      "name": "Map layout",
+      "role": "work",
+      "does": "decides where every box and arrow goes",
+      "line": "Works out all positions from each part's role, so nobody ever places anything by hand.",
+      "why": "Position, size and arrows must each tell the reader something true; anything that does not is left out.",
+      "anchor": {
+        "file": "skill/page/layout.js",
+        "symbol": "layoutMap"
+      },
+      "pieces": [
+        {
+          "id": "boxes",
+          "name": "Boxes",
+          "line": "Puts the boxes in their zones. Many orders are tried, and the one that gives the clearest drawing wins.",
+          "anchor": {
+            "file": "skill/page/layout.js",
+            "symbol": "place"
+          }
+        },
+        {
+          "id": "arrows",
+          "name": "Arrows",
+          "line": "Finds a path for each arrow with square corners that never runs through a box or along another arrow.",
+          "anchor": {
+            "file": "skill/page/layout.js",
+            "symbol": "makeRouter"
+          }
+        },
+        {
+          "id": "labels",
+          "name": "Labels",
+          "line": "Finds a free spot beside each arrow for its words, on one line or two.",
+          "anchor": {
+            "file": "skill/page/layout.js",
+            "symbol": "placeLabels"
+          }
+        },
+        {
+          "id": "inspect",
+          "name": "Final inspection",
+          "line": "Looks at the finished drawing afresh for overlaps, missing arrows and covered boxes.",
+          "anchor": {
+            "file": "skill/page/layout.js",
+            "symbol": "checkMap"
+          }
+        }
+      ]
+    },
+    {
+      "id": "store",
+      "name": "The .atlas folder",
+      "role": "memory",
+      "does": "keeps the atlas and the questions",
+      "line": "A folder inside the explained codebase, and the only place there that the skill writes, apart from one line in git's private ignore list.",
+      "anchor": {
+        "file": "skill/scripts/files.mjs",
+        "symbol": "prepare"
+      },
+      "pieces": [
+        {
+          "id": "contentfile",
+          "name": "Content",
+          "line": "One file with the whole explanation, plus one more for each area explored further.",
+          "anchor": {
+            "file": "skill/scripts/files.mjs",
+            "symbol": "loadContent"
+          }
+        },
+        {
+          "id": "pool",
+          "name": "Question Pool",
+          "line": "Every question with its answers and follow-ups; a question waits whenever the person spoke last.",
+          "why": "The page and Claude can both write here, so a lock file lets only one of them do so at a time.",
+          "anchor": {
+            "file": "skill/scripts/pool.mjs",
+            "symbol": "change"
+          }
+        },
+        {
+          "id": "older",
+          "name": "Older atlases",
+          "line": "Atlases that were put aside, which the page can still show.",
+          "anchor": {
+            "file": "skill/scripts/files.mjs",
+            "symbol": "oldNames"
+          }
+        }
+      ]
+    },
+    {
+      "id": "code",
+      "name": "Your codebase",
+      "role": "outside",
+      "does": "the project being explained",
+      "line": "Whatever project the person is working in. The skill reads it and never changes its files.",
+      "anchor": {
+        "file": "skill/scripts/files.mjs",
+        "symbol": "makeLocator"
+      },
+      "pieces": [
+        {
+          "id": "source",
+          "name": "Source files",
+          "line": "What the atlas explains and links to. Files that may hold secrets, such as .env, are never opened.",
+          "anchor": {
+            "file": "skill/scripts/files.mjs",
+            "symbol": "SECRET"
+          }
+        },
+        {
+          "id": "git",
+          "name": "Git history",
+          "line": "Tells which files changed since the atlas was made.",
+          "anchor": {
+            "file": "skill/scripts/atlas.mjs",
+            "symbol": "git"
+          }
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "from": "guide",
+      "to": "commands",
+      "label": "run commands",
+      "line": "Claude runs one program for everything except reading code and writing content.",
+      "anchor": {
+        "file": "skill/SKILL.md"
+      }
+    },
+    {
+      "from": "guide",
+      "to": "store",
+      "label": "write content",
+      "line": "Claude writes the explanation straight into the content file.",
+      "anchor": {
+        "file": "skill/CONTENT.md"
+      }
+    },
+    {
+      "from": "guide",
+      "to": "code",
+      "label": "read the code",
+      "line": "Claude reads the project itself, both to explain it and to answer questions.",
+      "why": "Answers must come from the code as it is now, never from the atlas's text alone.",
+      "anchor": {
+        "file": "skill/SKILL.md"
+      }
+    },
+    {
+      "from": "commands",
+      "to": "checker",
+      "label": "check",
+      "line": "Check lists the problems found. Open goes on if the only problem is that code has moved since.",
+      "anchor": {
+        "file": "skill/scripts/atlas.mjs",
+        "symbol": "check"
+      }
+    },
+    {
+      "from": "commands",
+      "to": "server",
+      "label": "open",
+      "line": "The open command starts the server and keeps running with it.",
+      "anchor": {
+        "file": "skill/scripts/atlas.mjs",
+        "symbol": "main"
+      }
+    },
+    {
+      "from": "commands",
+      "to": "store",
+      "label": "questions, answers",
+      "line": "Reads the content, lists waiting questions, saves answers and puts old atlases aside.",
+      "anchor": {
+        "file": "skill/scripts/atlas.mjs",
+        "symbol": "questions"
+      }
+    },
+    {
+      "from": "commands",
+      "to": "code",
+      "label": "what changed",
+      "line": "Status compares the project with the commit the atlas was made at, and tries every link again.",
+      "anchor": {
+        "file": "skill/scripts/atlas.mjs",
+        "symbol": "status"
+      }
+    },
+    {
+      "from": "checker",
+      "to": "code",
+      "label": "does it exist?",
+      "line": "Every link to the code must lead to a real file and, if one is named, a real symbol.",
+      "anchor": {
+        "file": "skill/scripts/files.mjs",
+        "symbol": "makeLocator"
+      }
+    },
+    {
+      "from": "checker",
+      "to": "layout",
+      "label": "trial drawing",
+      "line": "The checker draws the map with the same code as the page, so a crowded map is caught before anyone sees it.",
+      "anchor": {
+        "file": "skill/scripts/check.mjs",
+        "symbol": "checkMap"
+      }
+    },
+    {
+      "from": "server",
+      "to": "checker",
+      "label": "check again",
+      "line": "Content that changes while the page is open is checked before it is shown.",
+      "anchor": {
+        "file": "skill/scripts/serve.mjs",
+        "symbol": "makeReader"
+      }
+    },
+    {
+      "from": "server",
+      "to": "store",
+      "label": "read, save",
+      "line": "Reads the content and saves the person's questions.",
+      "anchor": {
+        "file": "skill/scripts/serve.mjs",
+        "symbol": "makeServer"
+      }
+    },
+    {
+      "from": "page",
+      "to": "server",
+      "label": "questions, news",
+      "line": "The page fetches the atlas and sends questions to a server on the same computer.",
+      "anchor": {
+        "file": "skill/page/ask.js",
+        "symbol": "send"
+      }
+    },
+    {
+      "from": "page",
+      "to": "layout",
+      "label": "positions",
+      "line": "The browser works out the map's positions itself.",
+      "anchor": {
+        "file": "skill/page/map.js",
+        "symbol": "layoutMap"
+      }
+    }
+  ],
+  "flows": [
+    {
+      "id": "make",
+      "name": "Make an atlas",
+      "line": "From typing /code-atlas to an explanation that passes the check.",
+      "anchor": {
+        "file": "skill/SKILL.md"
+      },
+      "whatIfs": [
+        {
+          "id": "problem",
+          "question": "What if the check finds problems?"
+        }
+      ],
+      "steps": [
+        {
+          "id": "m1",
+          "at": "jobs",
+          "title": "You type /code-atlas",
+          "text": "Claude follows the skill's written instructions, which for this command begin by asking for the status."
+        },
+        {
+          "id": "m2",
+          "at": "status",
+          "title": "There is no atlas yet",
+          "text": "The answer decides what happens next. With no atlas, it says to make one.",
+          "carries": "status"
+        },
+        {
+          "id": "m3",
+          "at": "start",
+          "title": "Prepare the folder",
+          "text": "Creates .atlas inside the project. If the project uses git, one line in git's private ignore list hides the folder on this computer."
+        },
+        {
+          "id": "m4",
+          "at": "source",
+          "from": "guide",
+          "title": "Read the project",
+          "text": "Claude reads the documents first, then where the code starts, then follows the few things people use it for most."
+        },
+        {
+          "id": "m5",
+          "at": "contentfile",
+          "from": "guide",
+          "title": "Write the explanation",
+          "text": "Parts, connections, flows and short sentences go into one file. Nothing in it says where to draw anything.",
+          "carries": "content"
+        },
+        {
+          "id": "m6",
+          "at": "checker",
+          "from": "commands",
+          "title": "Check the content",
+          "text": "Looks for missing or overlong text, and walks every flow in every combination of its what-ifs."
+        },
+        {
+          "id": "m7",
+          "at": "source",
+          "from": "checker",
+          "title": "Look up every link",
+          "text": "Each file and symbol the atlas mentions must exist in {code|the project}.",
+          "carries": "links to code"
+        },
+        {
+          "id": "m8",
+          "at": "layout",
+          "from": "checker",
+          "title": "Try drawing the map",
+          "text": "Once everything else is right, draws the map without showing it, and reports any arrow or label that has no room.",
+          "carries": "parts, connections"
+        },
+        {
+          "id": "m9",
+          "at": "guide",
+          "from": "commands",
+          "title": "Fix the list and repeat",
+          "text": "Claude gets each problem as a sentence, changes the content and checks again. It never adjusts the drawing itself.",
+          "bad": true,
+          "carries": "problems",
+          "when": {
+            "problem": true
+          }
+        },
+        {
+          "id": "m10",
+          "at": "guide",
+          "from": "commands",
+          "title": "Reread against the code",
+          "text": "A pass means the links are real, not that the sentences are true, so Claude rereads each one before opening the atlas.",
+          "carries": "Good",
+          "when": {
+            "problem": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "show",
+      "name": "Open the atlas",
+      "line": "From the open command to a map in the browser that keeps itself up to date.",
+      "anchor": {
+        "file": "skill/scripts/serve.mjs",
+        "symbol": "open"
+      },
+      "whatIfs": [
+        {
+          "id": "running",
+          "question": "What if it is already open?"
+        },
+        {
+          "id": "broken",
+          "question": "What if the content breaks later?"
+        }
+      ],
+      "steps": [
+        {
+          "id": "s1",
+          "at": "commands",
+          "title": "Check before opening",
+          "text": "Open stops if the content cannot be drawn. If code has only moved since, it says so and goes on, because an atlas is a snapshot."
+        },
+        {
+          "id": "s2",
+          "at": "opening",
+          "title": "Start a server",
+          "text": "Takes the first free port from 4177 and notes it in the .atlas folder, so the next open can find it.",
+          "when": {
+            "running": false
+          }
+        },
+        {
+          "id": "s3",
+          "at": "opening",
+          "title": "Find the one running",
+          "text": "The noted address answers and says it shows this same project, so that address is given again.",
+          "when": {
+            "running": true
+          }
+        },
+        {
+          "id": "s4",
+          "at": "page",
+          "title": "The page opens",
+          "text": "The browser loads the page, which starts out empty."
+        },
+        {
+          "id": "s4b",
+          "at": "reader",
+          "title": "Ask for everything",
+          "text": "One request brings the content, the areas and all the questions.",
+          "carries": "request"
+        },
+        {
+          "id": "s5",
+          "at": "contentfile",
+          "title": "Read the files",
+          "text": "The server compares each content file's size and time with last time, and reads them again only if something changed."
+        },
+        {
+          "id": "s6",
+          "at": "page",
+          "from": "server",
+          "title": "Refuse and say why",
+          "text": "The page keeps the last good map and shows the first problem as a message. It recovers once the content is fixed.",
+          "bad": true,
+          "carries": "first problem",
+          "when": {
+            "broken": true
+          }
+        },
+        {
+          "id": "s7",
+          "at": "page",
+          "from": "server",
+          "title": "Receive the atlas",
+          "text": "The content passed the check. The page also learns the line of each symbol, for links into VS Code.",
+          "carries": "content, questions",
+          "when": {
+            "broken": false
+          }
+        },
+        {
+          "id": "s8",
+          "at": "layout",
+          "title": "Work out positions",
+          "text": "The same content always gives the same map.",
+          "when": {
+            "broken": false
+          }
+        },
+        {
+          "id": "s9",
+          "at": "map",
+          "title": "Draw the map",
+          "text": "All text is added as plain text, so nothing in it can act as part of the page.",
+          "carries": "positions",
+          "when": {
+            "broken": false
+          }
+        },
+        {
+          "id": "s10",
+          "at": "news",
+          "title": "Keep asking",
+          "text": "Every 3 seconds the page asks again, which is how new answers and corrections appear by themselves."
+        }
+      ]
+    },
+    {
+      "id": "ask",
+      "name": "Ask a question",
+      "line": "From clicking something on the page to a question that waits for Claude.",
+      "anchor": {
+        "file": "skill/page/ask.js",
+        "symbol": "save"
+      },
+      "whatIfs": [
+        {
+          "id": "trouble",
+          "question": "What goes wrong?",
+          "options": [
+            "Nothing",
+            "Server has stopped",
+            "Another website tries",
+            "Selection is gone"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "id": "a1",
+          "at": "asking",
+          "title": "Click and type",
+          "text": "Clicking a part, arrow or step selects it. If a flow is open, the page also notes which one and which what-ifs were on.",
+          "when": {
+            "trouble": [
+              0,
+              1,
+              3
+            ]
+          }
+        },
+        {
+          "id": "a2",
+          "at": "asking",
+          "title": "Nobody answers",
+          "text": "The page says the server has stopped and how to start it. The typed text stays in the box.",
+          "bad": true,
+          "when": {
+            "trouble": [
+              1
+            ]
+          }
+        },
+        {
+          "id": "a3",
+          "at": "guard",
+          "title": "Check who is asking",
+          "text": "The request must name this computer as its address and come from the atlas page itself.",
+          "carries": "question",
+          "when": {
+            "trouble": [
+              0,
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "a4",
+          "at": "guard",
+          "title": "Turn it away",
+          "text": "Another website's request gives itself away by where it came from, so it is refused before its text is even read.",
+          "bad": true,
+          "when": {
+            "trouble": [
+              2
+            ]
+          }
+        },
+        {
+          "id": "a5",
+          "at": "server",
+          "title": "Look up the selection",
+          "text": "Finds each selected thing in the current atlas and adds the file it stands for, so Claude knows where to look.",
+          "when": {
+            "trouble": [
+              0,
+              3
+            ]
+          }
+        },
+        {
+          "id": "a6",
+          "at": "asking",
+          "title": "Ask to select again",
+          "text": "The atlas changed meanwhile and the selected thing is no longer in it. The person is told to reload the page.",
+          "bad": true,
+          "carries": "reason",
+          "when": {
+            "trouble": [
+              3
+            ]
+          }
+        },
+        {
+          "id": "a7",
+          "at": "pool",
+          "title": "Save it",
+          "text": "A lock file makes the page and Claude take turns, so writing at the same moment loses nothing.",
+          "carries": "question",
+          "when": {
+            "trouble": [
+              0
+            ]
+          }
+        },
+        {
+          "id": "a8",
+          "at": "asking",
+          "from": "server",
+          "title": "Show it as waiting",
+          "text": "The page counts the waiting questions and says to run /code-atlas answer. Nothing answers them until then.",
+          "carries": "saved question",
+          "when": {
+            "trouble": [
+              0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "answer",
+      "name": "Answer the questions",
+      "line": "From typing /code-atlas answer to the answer appearing on the page.",
+      "anchor": {
+        "file": "skill/scripts/pool.mjs",
+        "symbol": "answer"
+      },
+      "whatIfs": [
+        {
+          "id": "taken",
+          "question": "What if another session answered first?"
+        }
+      ],
+      "steps": [
+        {
+          "id": "n1",
+          "at": "jobs",
+          "title": "You type /code-atlas answer",
+          "text": "Claude asks for the waiting questions."
+        },
+        {
+          "id": "n2",
+          "at": "commands",
+          "title": "List what is waiting",
+          "text": "Each question comes with a number such as q3.1: question 3, as it stood with 1 message.",
+          "carries": "list request"
+        },
+        {
+          "id": "n3",
+          "at": "source",
+          "from": "guide",
+          "title": "Read the code again",
+          "text": "Claude reads the code each question is about, because the atlas's own text may be out of date or wrong."
+        },
+        {
+          "id": "n4",
+          "at": "commands",
+          "from": "guide",
+          "title": "Hand in the answer",
+          "text": "The answer goes in under the number Claude was given.",
+          "carries": "answer, q3.1"
+        },
+        {
+          "id": "n5",
+          "at": "pool",
+          "title": "Refuse a second answer",
+          "text": "The question no longer waits, so nothing is saved. Had you followed up by then, its number would be q3.3, and Claude would be told to read it again.",
+          "bad": true,
+          "when": {
+            "taken": true
+          }
+        },
+        {
+          "id": "n6",
+          "at": "commands",
+          "title": "Say why",
+          "text": "Claude sees the reason, and the answer already on the page stays as it is.",
+          "carries": "reason",
+          "when": {
+            "taken": true
+          }
+        },
+        {
+          "id": "n7",
+          "at": "pool",
+          "title": "Save the answer",
+          "text": "It is added to its question and stays there. It never becomes part of the atlas's own explanation.",
+          "when": {
+            "taken": false
+          }
+        },
+        {
+          "id": "n8",
+          "at": "server",
+          "title": "Hand over the news",
+          "text": "The page asks the server for news every 3 seconds while it is in view, and this time there is a new answer.",
+          "when": {
+            "taken": false
+          }
+        },
+        {
+          "id": "n9",
+          "at": "asking",
+          "title": "The answer appears",
+          "text": "A short notice says there is a new answer, and it is shown under its question, ready for a follow-up.",
+          "carries": "answer",
+          "when": {
+            "taken": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "return",
+      "name": "Come back later",
+      "line": "From an atlas made some time ago to one that fits the code again.",
+      "anchor": {
+        "file": "skill/scripts/atlas.mjs",
+        "symbol": "status"
+      },
+      "whatIfs": [
+        {
+          "id": "amount",
+          "question": "How much has changed?",
+          "options": [
+            "Nothing",
+            "Some files",
+            "Much has gone"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "id": "r1",
+          "at": "jobs",
+          "title": "You type /code-atlas again",
+          "text": "The same command makes, updates or opens; the status decides which."
+        },
+        {
+          "id": "r2",
+          "at": "status",
+          "title": "Look at the old atlas",
+          "text": "It holds the date and commit it was made at."
+        },
+        {
+          "id": "r3",
+          "at": "git",
+          "title": "List the changed files",
+          "text": "Git compares that commit with the files as they are now. Without a known commit, it goes by when each file was last saved.",
+          "carries": "old commit"
+        },
+        {
+          "id": "r4",
+          "at": "source",
+          "title": "Try every link again",
+          "text": "Counts how many files and symbols the atlas points to can no longer be found."
+        },
+        {
+          "id": "r5",
+          "at": "status",
+          "title": "Nothing to update",
+          "text": "No file the atlas points to changed and every link still works, so Claude simply opens the atlas.",
+          "when": {
+            "amount": [
+              0
+            ]
+          }
+        },
+        {
+          "id": "r6",
+          "at": "status",
+          "title": "Suggest an update",
+          "text": "Lists the changed files the atlas points to. Claude asks first, then corrects only what they affect.",
+          "when": {
+            "amount": [
+              1
+            ]
+          }
+        },
+        {
+          "id": "r7",
+          "at": "status",
+          "title": "Suggest starting fresh",
+          "text": "More than 3 in 10 links lead nowhere, so much of what the atlas describes has moved or gone. Claude asks the person first.",
+          "when": {
+            "amount": [
+              2
+            ]
+          }
+        },
+        {
+          "id": "r8",
+          "at": "older",
+          "title": "Put the old one aside",
+          "text": "If the person agrees, the old atlas is kept with its answered questions and can still be viewed. Waiting questions stay for the new one.",
+          "when": {
+            "amount": [
+              2
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

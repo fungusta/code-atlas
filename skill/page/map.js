@@ -1,0 +1,54 @@
+// The Map: blocks joined by straight arrows. Positions come from layout.js.
+import { describe } from "./content.js";
+import { $$, el, partColour, svg } from "./dom.js";
+import { SMALLEST, connId, layoutMap } from "./layout.js";
+
+const px = (b) => ({ left: b.x + "px", top: b.y + "px", width: b.w + "px", height: b.h + "px" });
+const kept = new WeakMap();
+
+// `onChoose` is told which element was clicked, or null for the background. `canOpen` says which parts have a map of their own.
+export function drawMap(host, content, { chosen, onChoose, canOpen }) {
+  if (!kept.has(content)) kept.set(content, layoutMap(content));
+  const map = kept.get(content), sheet = el("div", { class: "sheet", style: { width: map.width + "px", height: map.height + "px" } });
+  const tip = (id) => svg("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 11, markerHeight: 11, orient: "auto", markerUnits: "userSpaceOnUse" }, svg("path", { d: "M0,0L10,5L0,10Z" }));
+  const lines = svg("svg", { width: map.width, height: map.height }, svg("defs", {}, tip("tip"), tip("tip-on")));
+  sheet.append(lines);
+  for (const c of content.connections) {
+    const id = connId(c), w = map.wires[id], key = "conn:" + id;
+    if (!w) continue;
+    const d = "M" + w.path.map((p) => p.join()).join("L");
+    lines.append(svg("path", { d, class: "wire", "data-wire": id }), svg("path", { d, class: "grab", "data-el": key, tabindex: 0, role: "button", "aria-label": `${describe(content, key).name}: ${c.label}` }));
+    if (w.label) sheet.append(el("span", { class: "say", "data-wire": id, style: { ...px(w.label), textAlign: w.label.align } }, w.label.lines.join("\n")));
+  }
+  for (const p of content.parts) {
+    const b = map.boxes[p.id], [fill, ink] = partColour(content, p.id);
+    sheet.append(el("div", { class: "box", "data-part": p.id, style: { ...px(b), "--fill": fill, "--ink": ink } },
+      el("button", { class: "head", "data-el": "part:" + p.id, style: { height: b.head + "px" } }, el("b", {}, p.name, canOpen(p.id) && el("i", { class: "more", title: "Has a map of its own" })), b.does.map((t) => el("span", {}, t))),
+      (p.pieces || []).map((x) => el("button", { class: "piece", "data-el": "piece:" + x.id }, x.name, canOpen(x.id) && el("i", { class: "more", title: "Has a map of its own" })))));
+  }
+  host.replaceChildren(sheet);
+
+  const mark = (key) => {
+    let wires = null, parts = null;
+    if (key) {
+      const [kind, id] = key.split(":"), part = kind === "piece" ? content.parts.find((p) => p.pieces?.some((x) => x.id === id)).id : id;
+      const mine = content.connections.filter((c) => (kind === "conn" ? connId(c) === id : c.from === part || c.to === part));
+      wires = new Set(mine.map(connId)); parts = new Set([...(kind === "conn" ? [] : [part]), ...mine.flatMap((c) => [c.from, c.to])]);
+    }
+    for (const n of $$("[data-part]", sheet)) n.classList.toggle("off", !!parts && !parts.has(n.dataset.part));
+    for (const n of $$("[data-wire]", sheet)) { const on = !!wires && wires.has(n.dataset.wire); n.classList.toggle("on", on); n.classList.toggle("off", !!wires && !on); }
+    for (const n of $$("[data-el]", sheet)) n.classList.toggle("chosen", n.dataset.el === chosen);
+  };
+  const fit = () => {
+    const room = host.getBoundingClientRect(), k = Math.max(SMALLEST, Math.min(1.1, (room.width - 16) / map.width, (room.height - 8) / map.height));
+    // Scaling does not change the room an element takes up, so give the difference back.
+    sheet.style.margin = `0 ${map.width * (k - 1)}px ${map.height * (k - 1)}px 0`;
+    sheet.style.transform = `translate(${Math.max(0, (room.width - map.width * k) / 2)}px,${Math.max(0, (room.height - map.height * k) / 2)}px) scale(${k})`;
+  };
+  host.onclick = (e) => onChoose(e.target.closest("[data-el]")?.dataset.el || null);
+  host.onkeydown = (e) => { if (["Enter", " "].includes(e.key) && e.target.matches(".grab")) { e.preventDefault(); onChoose(e.target.dataset.el); } };
+  host.onpointerover = (e) => { if (!chosen) mark(e.target.closest("[data-el]")?.dataset.el); };
+  host.onpointerleave = () => mark(chosen);
+  mark(chosen); fit();
+  return { resize: fit };
+}

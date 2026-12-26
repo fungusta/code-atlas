@@ -1,0 +1,216 @@
+:root { --ink:#1d2b38; --soft:#536474; --paper:#fbfcfd; --line:#c9d6de; --wire:#7d909e; --pick:#1f5fff; --bad:#b3261e; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+html,body { height:100%; margin:0; }
+body { display:flex; flex-direction:column; background:var(--paper); color:var(--ink); font:400 17px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+h1,h2,p { margin:0; }
+h1 { font-size:28px; line-height:1.2; font-weight:700; }
+h2 { font-size:18px; line-height:1.3; font-weight:700; }
+button { font:inherit; color:inherit; background:none; border:0; padding:0; margin:0; cursor:pointer; text-align:left; }
+:focus-visible { outline:3px solid var(--pick); outline-offset:1px; border-radius:4px; }
+.row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.gap { flex:1; }
+.soft { color:var(--soft); }
+.src { color:var(--soft); font-size:14px; overflow-wrap:anywhere; }
+a.src { display:inline-block; margin-top:4px; text-underline-offset:4px; }
+.error { color:var(--bad); font-size:15px; }
+.error:empty { display:none; }
+.word { font-weight:700; border-bottom:2px solid currentColor; }
+.btn { padding:7px 14px; border-radius:6px; background:#fff; border:1.5px solid var(--line); font-weight:600; font-size:16px; line-height:1.4; white-space:nowrap; }
+.btn:hover { border-color:var(--ink); }
+.btn:disabled { opacity:.4; cursor:default; border-color:var(--line); }
+.btn.main { background:var(--ink); color:#fff; border-color:var(--ink); }
+.btn.pick { background:var(--pick); color:#fff; border-color:var(--pick); }
+.link { color:#1a4fd6; text-decoration:underline; text-underline-offset:3px; }
+
+/* Floats over the page, in the same place wherever the page is scrolled. The map and the flows leave room for it. */
+#tools { position:fixed; z-index:40; left:50%; bottom:12px; transform:translateX(-50%); display:flex; align-items:center; gap:2px; height:44px; padding:4px; background:var(--ink); color:#fff; border-radius:10px; box-shadow:0 4px 16px #1d2b3840; font-size:15px; font-weight:600; white-space:nowrap; }
+#tools button { display:flex; align-items:center; gap:7px; height:36px; padding:0 12px; border-radius:7px; }
+#tools button:hover:not(:disabled) { background:#ffffff24; }
+#tools button:disabled { opacity:.4; cursor:default; }
+#tools :focus-visible { outline-color:#9dbbff; }
+#tools svg { flex:none; width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; }
+#tools #pick[aria-pressed=true] { background:var(--pick); }
+#waiting { min-width:20px; padding:0 6px; border-radius:10px; background:#fff; color:var(--ink); font-size:13px; line-height:20px; text-align:center; }
+#pickhint { position:absolute; left:50%; bottom:52px; transform:translateX(-50%); padding:6px 12px; background:var(--pick); border-radius:7px; }
+#older { max-width:190px; font:inherit; font-size:15px; height:32px; padding:0 6px; margin:0 4px; border:1.5px solid var(--line); border-radius:6px; background:#fff; color:var(--ink); }
+#problem { padding:10px 20px; background:#fdeceb; color:#7a1a14; }
+#stage { flex:1; min-height:0; display:flex; }
+.icon { flex:none; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
+
+/* Where you are, starting with the way home. */
+#top { flex:none; display:flex; align-items:center; gap:14px; min-height:42px; padding:3px 18px 3px 10px; border-bottom:1px solid var(--line); }
+#home { flex:none; display:flex; align-items:center; gap:8px; padding:4px 8px; border-radius:6px; font-size:19px; line-height:1.3; font-weight:700; }
+#home svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; }
+#home:hover,#trail > button.ui:hover { background:#e6edf2; }
+#trail { display:flex; align-items:center; gap:12px; min-width:0; margin-left:-8px; }
+#trail h1 { font-size:19px; line-height:1.3; }
+#trail > button.ui { padding:4px 8px; margin:0 -8px; border-radius:6px; font-weight:600; }
+/* A chevron before each place that lies inside the one before it. */
+#trail > h1::before,#trail > button.ui::before { content:""; display:inline-block; width:8px; height:8px; margin:0 12px 2px 0; border:solid #8a9caa; border-width:2px 2px 0 0; transform:rotate(45deg); }
+#count { flex:none; margin-left:auto; font-size:15px; font-variant-numeric:tabular-nums; color:var(--soft); }
+
+/* The toolbar floats in the space between its two halves. */
+#foot { flex:none; display:grid; grid-template-columns:1fr 1fr; align-items:center; column-gap:calc(var(--tools,430px) + 40px); min-height:60px; padding:4px 18px; border-top:1px solid var(--line); color:var(--soft); font-size:13px; line-height:1.3; }
+
+/* Made to be pasted elsewhere: quieter than what moves you through the page. */
+.copy { display:inline-flex; align-items:center; gap:7px; padding:4px 10px 4px 8px; border-radius:6px; background:#e9eff3; color:#33475a; font-size:14px; line-height:1.3; font-weight:600; }
+.copy:hover { background:#d8e2e9; color:var(--ink); }
+.copy.done { background:#dcefe3; color:#14552b; }
+
+/* ---------- map ---------- */
+#map { flex:1; min-width:0; min-height:0; position:relative; overflow:auto; padding:4px 8px; }
+.sheet { position:relative; transform-origin:0 0; }
+.sheet svg { position:absolute; inset:0; overflow:visible; }
+.box { position:absolute; background:#fff; border-radius:8px; overflow:hidden; box-shadow:inset 0 0 0 2px var(--ink); transition:opacity .15s; }
+.head { display:block; width:100%; padding:5px 12px 0; background:var(--fill); color:var(--ink); box-shadow:inset 0 0 0 2px var(--ink); border-radius:8px 8px 0 0; }
+.box .head:only-child { height:100% !important; border-radius:8px; }
+.head b { display:block; font-size:20px; line-height:25px; white-space:nowrap; }
+.head span { display:block; font-size:17px; line-height:21px; white-space:nowrap; }
+.piece { display:block; width:calc(100% - 4px); height:26px; margin:0 2px; padding:0 10px; font-size:17px; line-height:25px; border-bottom:1px solid #e4eaee; white-space:nowrap; }
+.piece:last-child { border-bottom:0; }
+.piece:hover { background:#f0f4f7; }
+.box :focus-visible { outline-offset:-3px; }
+.piece.chosen { font-weight:700; box-shadow:inset 4px 0 0 var(--ink); }
+.head.chosen { box-shadow:inset 0 0 0 4px var(--ink); }
+/* Two nested squares: this part has a map of its own. */
+.more { float:right; width:13px; height:13px; margin-top:6px; border:2px solid currentColor; border-radius:3px; box-shadow:inset 0 0 0 2px #fff, inset 0 0 0 9px currentColor; }
+.wire { fill:none; stroke:var(--wire); stroke-width:2; marker-end:url(#tip); transition:opacity .15s; }
+.wire.on { stroke:#1d2b38; stroke-width:3; marker-end:url(#tip-on); }
+#tip path { fill:var(--wire); }
+#tip-on path { fill:#1d2b38; }
+.grab { fill:none; stroke:transparent; stroke-width:20; pointer-events:stroke; cursor:pointer; }
+.grab:focus-visible { outline:none; stroke:#1f5fff40; }
+.say { position:absolute; font-size:17px; line-height:21px; text-align:center; white-space:pre; color:var(--soft); pointer-events:none; }
+.say.on { color:var(--ink); font-weight:700; }
+.off { opacity:.25; }
+
+/* Beside the map, not below it: height is what a map runs out of first. */
+#info { flex:none; width:clamp(300px,25vw,420px); display:flex; flex-direction:column; gap:10px; overflow:auto; padding:10px 18px 14px; border-left:1px solid var(--line); font-size:16px; line-height:1.4; }
+#info h1 { font-size:24px; overflow-wrap:anywhere; }
+#info h2 { font-size:17px; }
+#info .top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:0 8px; margin-bottom:4px; }
+#info .top .link { font-size:14px; }
+#info p { margin-top:4px; }
+.up { margin-bottom:6px; }
+#info .soft { font-size:15px; }
+#info .src { font-size:14px; line-height:1.4; }
+.together { display:inline-block; }
+.flowbutton { display:grid; grid-template-columns:12px 1fr; align-items:baseline; gap:0 8px; width:100%; padding:5px 0; border-top:1px solid #e4eaee; line-height:1.3; }
+.flowbutton i { width:12px; height:12px; border-radius:50%; }
+.flowbutton span { grid-column:2; color:var(--soft); font-size:14px; }
+.flowbutton:hover b { text-decoration:underline; text-underline-offset:3px; }
+
+/* ---------- flow ---------- */
+#flow { flex:1; min-width:0; min-height:0; display:flex; flex-direction:column; }
+.lanes { flex:1; min-height:0; overflow:auto; }
+.grid { position:relative; display:grid; grid-template-columns:repeat(var(--n),minmax(150px,1fr)); column-gap:clamp(52px,5vw,84px); row-gap:20px; align-items:start; max-width:calc(140px + var(--n)*220px); min-width:min-content; min-height:100%; margin:0 auto; padding:0 24px 68px; }
+.lane { align-self:stretch; background:var(--fill); opacity:.16; margin:0 -12px -68px; }
+.headback { grid-area:1 / 1 / 2 / -1; align-self:stretch; position:sticky; top:0; z-index:4; background:var(--paper); }
+.lanehead { grid-row:1; align-self:stretch; position:sticky; top:0; z-index:4; margin:0 -12px; padding:5px 6px; background:var(--fill); color:var(--ink); font-weight:700; font-size:17px; text-align:center; }
+.card { position:relative; z-index:2; background:#fff; border:2px solid #b4c1ca; border-radius:8px; padding:5px 10px 6px; font-size:16px; line-height:1.25; cursor:pointer; overflow-wrap:break-word; min-width:0; }
+.card .title { display:block; width:100%; }
+.card .where { display:block; font-size:14px; color:var(--soft); }
+.card p { margin-top:4px; font-size:15px; line-height:1.4; }
+.card.later { border-style:dashed; color:var(--soft); }
+.card.past { border-color:var(--c); }
+.card.now { border-color:var(--c); border-width:3px; cursor:default; }
+.card.now .title { cursor:default; }
+.card.bad.past,.card.bad.now { border-color:var(--bad); }
+.card .copy { display:flex; margin-top:8px; }
+/* Two equal halves, so that Back and Next line up and stay where they are from step to step. */
+.turn { container-type:inline-size; display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:8px 0 3px; }
+.turn button { display:flex; align-items:center; justify-content:center; gap:5px; min-width:0; padding:4px 0; border:2px solid var(--c); border-radius:6px; color:var(--c); font-size:15px; line-height:1.3; font-weight:700; }
+.turn #prev:hover { background:#e9eff3; }
+.turn #next { grid-column:2; background:var(--c); color:#fff; }
+.turn #next:hover { filter:brightness(.85); }
+@container (max-width:150px) { .turn svg { display:none; } }
+.morebutton { display:block; margin-top:6px; font-size:15px; font-weight:600; }
+.deeper { display:grid; gap:8px; font-size:16px; line-height:1.45; }
+.deeper b { display:block; font-size:14px; color:var(--soft); }
+#info .deeper { margin-top:8px; padding-left:12px; border-left:3px solid var(--line); }
+#info .deeper p { margin-top:0; }
+.grid .deeper { position:absolute; z-index:3; padding:12px 16px 14px; background:#fff; border:2px solid var(--c); border-radius:10px; box-shadow:0 8px 28px #1d2b3838; }
+.grid .deeper > div:nth-child(2) { padding-right:24px; }
+.grid .deeper.bad { border-color:var(--bad); }
+/* The tip points at the step it belongs to. */
+.grid .deeper::before { content:""; position:absolute; top:var(--tip); width:14px; height:14px; background:#fff; border:solid var(--c); transform:rotate(45deg); }
+.grid .deeper.right::before { left:-9px; border-width:0 0 2px 2px; }
+.grid .deeper.left::before { right:-9px; border-width:2px 2px 0 0; }
+.grid .deeper.under::before { display:none; }
+.grid .deeper.bad::before { border-color:var(--bad); }
+.close { position:absolute; top:6px; right:6px; display:grid; place-items:center; width:30px; height:30px; border-radius:6px; }
+.close:hover { background:#e9eff3; }
+.thread { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; z-index:1; }
+.thread > path { fill:none; stroke-width:3.5; }
+.thread > .bad { stroke:var(--bad); }
+.thread > .later { stroke:#8a9caa; stroke-width:2; }
+.thread > circle.later { fill:#8a9caa; }
+.thread > circle.bad { fill:var(--bad); }
+.thread > .wait { stroke:#8a9caa; stroke-width:1.5; stroke-dasharray:2 5; }
+/* Labels grow upwards from their arrow, so a long one never covers it. */
+.carry { position:absolute; z-index:2; height:0; display:flex; align-items:flex-end; justify-content:center; text-align:center; font-size:14px; line-height:1.2; font-weight:600; pointer-events:none; }
+.carry i { font-style:normal; padding:0 3px; background:#fbfcfdd9; border-radius:3px; }
+.carry.later { font-weight:400; color:var(--soft); }
+/* A question may be wider than a flow with only one or two columns. */
+.key { grid-column:1 / -1; justify-self:center; align-self:start; z-index:2; display:flex; flex-wrap:wrap; justify-content:center; gap:2px 20px; padding:2px 10px; background:var(--paper); border-radius:6px; font-size:14px; color:var(--soft); }
+.key span { display:flex; align-items:center; gap:7px; }
+.key .dots { height:16px; border-left:2px dotted #8a9caa; }
+.key .dot { width:10px; height:10px; border-radius:50%; background:var(--soft); }
+.split { grid-column:1 / -1; justify-self:center; z-index:3; width:max-content; }
+.whatif { display:flex; align-items:center; gap:12px; padding:4px 12px; background:#fff; border:1.5px dashed var(--soft); border-radius:8px; font-size:16px; }
+.options { display:flex; flex-wrap:wrap; gap:4px; }
+.options button { white-space:nowrap; min-width:34px; padding:3px 9px; border:1.5px solid var(--line); border-radius:5px; font-size:15px; text-align:center; }
+.options [aria-pressed=true] { background:var(--ink); border-color:var(--ink); color:#fff; font-weight:600; }
+.options .wrong[aria-pressed=true] { background:var(--bad); border-color:var(--bad); }
+.switch { display:flex; align-items:center; gap:10px; font-weight:600; }
+.switch i { flex:none; width:38px; height:22px; border-radius:11px; background:#b4c1ca; position:relative; transition:background .15s; }
+.switch i::after { content:""; position:absolute; left:3px; top:3px; width:16px; height:16px; border-radius:50%; background:#fff; transition:transform .15s; }
+.switch[aria-pressed=true] i { background:var(--ink); }
+.switch.wrong[aria-pressed=true] i { background:var(--bad); }
+.switch[aria-pressed=true] i::after { transform:translateX(16px); }
+
+/* ---------- select and ask ---------- */
+body.picking, body.picking * { cursor:crosshair !important; }
+body.picking .ui, body.picking .ui * { cursor:auto !important; }
+.ring { position:fixed; z-index:28; pointer-events:none; border:2px solid var(--pick); background:#1f5fff1f; border-radius:6px; }
+.ring b { position:absolute; left:-2px; top:-30px; background:var(--pick); color:#fff; font-size:14px; line-height:1; padding:6px 9px 7px; border-radius:5px; white-space:nowrap; }
+.ring.low b { top:2px; left:2px; }
+#ask,#pool { position:fixed; z-index:50; right:20px; width:420px; max-width:calc(100vw - 40px); background:#fff; border:1.5px solid var(--ink); border-radius:10px; padding:16px 18px; }
+/* As wide as the details beside the map, so that it does not cover the map. */
+#ask { bottom:68px; right:12px; width:calc(clamp(300px,25vw,420px) - 24px); display:grid; gap:10px; }
+textarea { width:100%; min-height:84px; font:inherit; color:inherit; border:1.5px solid var(--line); border-radius:6px; padding:9px; resize:vertical; }
+.chip { background:#e6edff; color:#123b9e; font-weight:600; font-size:15px; padding:4px 10px; border-radius:5px; }
+#askhint:empty { display:none; }
+#pool { top:52px; max-height:calc(100vh - 124px); overflow:auto; }
+#pool ol { list-style:none; margin:12px 0 0; padding:0; display:grid; gap:16px; }
+#pool li { border-top:1px solid var(--line); padding-top:12px; display:grid; gap:8px; min-width:0; }
+#pool li li { border:0; padding:0; display:list-item; }
+#pool li ul { margin:0; padding-left:20px; }
+.asked { font-weight:700; white-space:pre-wrap; overflow-wrap:anywhere; }
+.answered { display:grid; gap:8px; padding-left:12px; border-left:3px solid var(--line); overflow-wrap:anywhere; min-width:0; }
+.follow { display:grid; gap:8px; }
+code { font:14px/1.4 Consolas, ui-monospace, monospace; background:#eef2f5; padding:1px 4px; border-radius:3px; }
+pre { margin:0; padding:10px; background:#eef2f5; border-radius:6px; font:14px/1.45 Consolas, ui-monospace, monospace; overflow:auto; white-space:pre; }
+#toast { position:fixed; z-index:60; left:50%; bottom:68px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 18px; border-radius:8px; }
+
+/* ---------- the tour ---------- */
+#tour { position:fixed; z-index:45; width:290px; max-width:calc(100vw - 24px); padding:11px 14px 9px; background:var(--pick); color:#fff; border-radius:10px; box-shadow:0 8px 28px #1d2b3859; font-size:16px; line-height:1.4; }
+#tour .row { margin-top:8px; font-size:14px; }
+#tour .btn { padding:4px 12px; border-color:#fff; color:#123b9e; font-size:15px; }
+#tour .btn:hover { background:#e6edff; }
+#tour .quiet { padding:4px 6px; text-decoration:underline; text-underline-offset:3px; }
+#tour :focus-visible { outline-color:#fff; }
+#tour.welcome { right:12px; bottom:72px; }
+/* The tip points at what to press. */
+#tour::before { content:""; position:absolute; width:14px; height:14px; background:inherit; transform:rotate(45deg); }
+#tour.welcome::before,#tour[data-side=none]::before { display:none; }
+#tour[data-side=right]::before { left:-6px; top:var(--tip); }
+#tour[data-side=left]::before { right:-6px; top:var(--tip); }
+#tour[data-side=below]::before { top:-6px; left:var(--tip); }
+#tour[data-side=above]::before { bottom:-6px; left:var(--tip); }
+#tourring { position:fixed; z-index:44; pointer-events:none; border:3px solid var(--pick); border-radius:9px; animation:tour 1.4s ease-out infinite; }
+@keyframes tour { from { box-shadow:0 0 0 0 #1f5fff80; } to { box-shadow:0 0 0 12px #1f5fff00; } }
+
+@media (max-width:760px) { #ask { width:420px; } #stage { flex-direction:column; } #info { width:auto; height:40%; border-left:0; border-top:1px solid var(--line); } #top,#trail { flex-wrap:wrap; row-gap:4px; } #foot { grid-template-columns:1fr; padding-bottom:68px; } #tools button > span { display:none; } #tools { font-size:14px; } #tools button { padding:0 7px; } }
+@media (prefers-reduced-motion:reduce) { *,*::before { transition:none !important; animation:none !important; } }

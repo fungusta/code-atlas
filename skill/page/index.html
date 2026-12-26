@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code Atlas</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="tools" class="ui" role="toolbar" aria-label="Atlas tools">
+  <p id="pickhint" hidden>Click anything to ask about it. Esc stops.</p>
+  <button id="pick" aria-pressed="false" aria-label="Select and ask" title="Select something and ask about it (Q)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 17H4.5A1.5 1.5 0 0 1 3 15.5V4.5A1.5 1.5 0 0 1 4.5 3H15.5A1.5 1.5 0 0 1 17 4.5V8M9 9L17.5 12.2L13.8 13.8L12.2 17.5Z"/></svg><span>Select and ask</span></button>
+  <button id="general" aria-label="General question" title="Ask about the whole codebase"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4H17V14H10L6 17.5V14H3Z"/></svg><span>General question</span></button>
+  <button id="poolbutton" title="Your questions and their answers"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5H17M7.5 10H17M7.5 15H17M3 5H4M3 10H4M3 15H4"/></svg><span>Questions</span><b id="waiting" hidden></b></button>
+  <select id="older" aria-label="Which atlas to show" hidden></select>
+</div>
+<header id="top">
+  <button id="home" class="ui" title="Back to the map"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9.5L10 3.5L17 9.5M5 8V16.5H15V8M8.5 16.5V12H11.5V16.5"/></svg><span></span></button>
+  <div id="trail"></div>
+  <span id="count" role="status"></span>
+</header>
+<p id="problem" class="ui" role="alert" hidden></p>
+<main id="stage">
+  <div id="map"></div>
+  <section id="info" aria-label="Details"></section>
+  <div id="flow" hidden></div>
+</main>
+<footer id="foot"></footer>
+<section id="ask" class="ui" aria-label="Ask a question" hidden>
+  <div class="row" id="chips"></div>
+  <textarea id="asktext" aria-label="Your question" placeholder="What do you want to know?" maxlength="4000"></textarea>
+  <p class="src" id="askhint"></p>
+  <p class="error" id="askerror" role="alert"></p>
+  <div class="row"><button class="btn pick" id="asksave">Add to questions</button><button class="btn" id="askcancel">Cancel</button></div>
+</section>
+<section id="pool" class="ui" aria-label="Questions" hidden>
+  <div class="row"><h2>Questions</h2><span class="gap"></span><button class="link" id="poolclose">Close</button></div>
+  <p class="src" id="poolhint"></p>
+  <ol id="poollist"></ol>
+</section>
+<section id="tour" class="ui" aria-label="Tour" aria-live="polite" hidden></section>
+<div id="tourring" aria-hidden="true" hidden></div>
+<div id="rings" aria-hidden="true"></div>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
