@@ -108,7 +108,7 @@ Claude only writes the text. A script checks that every file it mentions exists 
 | [`skill/`](skill) | The skill itself: Claude's instructions, the page and the scripts |
 | [`docs/`](docs) | The [plan](docs/plan.md) and the [reasons behind the big decisions](docs/adr) |
 | [`samples/`](samples) | Finished atlases, used by the tests |
-| [`tests/`](tests) | The tests. Run them with `npm test`; there is nothing to install. |
+| [`tests/`](tests) | The tests. Run them with `npm test`; there is nothing to install. To see what a change did to the page, run `npm run visual`, which needs [Playwright](https://playwright.dev). |
 
 ## Contributing
 

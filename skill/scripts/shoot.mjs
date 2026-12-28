@@ -1,23 +1,14 @@
 // Photographs and measures an Atlas, so that someone can look at every page of it. Only reads the codebase.
 //   node atlas.mjs shoot <codebase> <folder for pictures>
 // Needs Playwright, which this project does not install. If it is not found, set PLAYWRIGHT to its folder.
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { allChoices, matters } from "../page/content.js";
+import { openBrowser } from "./browser.mjs";
 import { makeServer } from "./serve.mjs";
 
 const [root, out] = process.argv.slice(3).map((p) => resolve(p));
 if (!out) { console.error("node atlas.mjs shoot <codebase> <folder for pictures>"); process.exit(1); }
-
-function findPlaywright() {
-  const kept = join(process.env.LOCALAPPDATA || join(homedir(), ".npm"), process.env.LOCALAPPDATA ? "npm-cache/_npx" : "_npx");
-  const places = [process.env.PLAYWRIGHT, ...(existsSync(kept) ? readdirSync(kept).map((d) => join(kept, d, "node_modules/playwright-core")) : [])];
-  const found = places.find((p) => p && existsSync(join(p, "index.mjs")));
-  if (!found) throw new Error("Playwright was not found, so no pictures were taken. Look at the page in a browser instead, or set PLAYWRIGHT to its folder.");
-  return import(pathToFileURL(join(found, "index.mjs")));
-}
 
 // Runs inside the page. Everything is measured as drawn, after scaling.
 function measure() {
@@ -70,13 +61,13 @@ function measure() {
 // Whether there was anything more to open.
 const openMore = async (page) => { const button = page.locator(".morebutton[aria-expanded=false]"); if (!await button.count()) return false; await button.click(); return true; };
 
-const { chromium } = await findPlaywright();
+const browser = await openBrowser();
 mkdirSync(out, { recursive: true });
 // Pictures from an earlier run would be mistaken for this one's. Only those it listed itself are removed.
 if (existsSync(join(out, "measures.json"))) for (const name of Object.keys(JSON.parse(readFileSync(join(out, "measures.json"), "utf8")).pictures)) if (/^[\w-]+$/.test(name)) rmSync(join(out, name + ".png"), { force: true });
 const server = makeServer(root);
 await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
-const at = `http://127.0.0.1:${server.address().port}/`, browser = await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch());
+const at = `http://127.0.0.1:${server.address().port}/`;
 const said = { pictures: {}, errors: [] };
 try {
   const { atlas, areas, error } = await (await fetch(at + "api/state")).json();

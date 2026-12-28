@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "name": "Corner Bookshop",
+  "line": "The bookshop as it was in October, before it took cards.",
+  "snapshot": { "date": "2026-10-01" },
+  "parts": [
+    { "id": "website", "name": "Shop website", "role": "people", "does": "where people choose", "line": "Shows the books.", "anchor": { "file": "shop/website.py" } },
+    { "id": "backend", "name": "Shop server", "role": "work", "does": "saves an order", "line": "Saves what somebody ordered.", "anchor": { "file": "shop/orders.py" } }
+  ],
+  "connections": [{ "from": "website", "to": "backend", "label": "order", "line": "Sends the basket.", "anchor": { "file": "shop/website.py" } }],
+  "flows": [
+    { "id": "order", "name": "Order a book", "line": "From a basket to an order.", "anchor": { "file": "shop/website.py" },
+      "steps": [
+        { "id": "send", "at": "website", "title": "Send the basket", "text": "Somebody presses Order." },
+        { "id": "save", "at": "backend", "title": "Save the order", "text": "The order is saved.", "carries": "basket" }
+      ] }
+  ]
+}
