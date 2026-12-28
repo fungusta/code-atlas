@@ -33,7 +33,7 @@ code-atlas/
       atlas.mjs     the one command the agent runs: status, start, check, read, open, questions, answer, archive
   docs/images/      the pictures in the README
   samples/          finished content files, used by the tests
-  tests/            run with `node --test`
+  tests/            run with `node --test`; `tests/visual/` compares the page before and after a change
 ```
 
 It uses Node with no packages to install.
@@ -97,6 +97,7 @@ Step 1 comes first because automatic layout is the biggest unknown. If it doesn'
 - **Tested on the codebases on this computer** (2026-12-26): each one is copied, explained by an agent that only has the skill, and judged by a fresh agent with the rubric. What several judges or makers trip over is fixed in the skill, the check or the page, and then the next codebases are tried.
 - **Keys inside ordinary code** (2026-12-26): `status` names files that seem to hold a real key, never the key itself, because an agent that has to open a file to find out has already shown it. Two of the 22 test codebases had one.
 - **The check hints at faults that are not called one** (2026-12-26): it lists sentences that sound like a fault. It only advises, because many such sentences are fine, and a check that insisted would make agents call everything a bug.
+- **Every change to the page is compared in pictures** (2026-12-28): `npm run visual` photographs the page before and after a change, on the same content, and shows what differs side by side. An invented bookshop has at least one of everything the page can draw, because no real sample had an Elaboration, and so a changed "Elaborate more" button went unnoticed. Keeping approved pictures in the repository was considered, but text is drawn differently on each system, so they would only match on one computer. Allowing small differences was considered too, but it would hide small mistakes; the browser is told to redraw whole pages instead, which made unchanged pages come out exactly the same.
 
 ## Left for later
 
