@@ -1,6 +1,6 @@
 // Ties the page together: what is on screen, where you are, and keeping up with new Answers.
-import { describe, joinKey, partIdOf, referenceTo, splitKey, startChoices, visibleSteps } from "./content.js";
-import { $, copyButton, el, flowColour, moreButton, moreText, rich, sourceLink } from "./dom.js";
+import { describe, joinKey, partIdOf, referenceTo, routeOf, splitKey, startChoices, visibleSteps } from "./content.js";
+import { $, copyButton, el, moreButton, moreText, rich, sourceLink } from "./dom.js";
 import { makeAsk } from "./ask.js";
 import { drawFlow } from "./flow.js";
 import { ROLES } from "./layout.js";
@@ -13,10 +13,11 @@ const choicesFor = (flow) => (state.choices[joinKey(state.area, flow.id)] ??= st
 const nameOfArea = (id) => (describe(state.atlas, "part:" + id) || describe(state.atlas, "piece:" + id)).name;
 let view = { resize() {} }, stopped = false;
 
-const place = () => [state.area, state.flow, state.step, state.chosen].join("|");
+const place = () => [state.area, state.flow, state.step, state.chosen].join("|"), page = () => [state.area, state.flow].join("|");
 
-function go(change, moved) {
-  const before = place();
+// `arrived` means the browser is already there, by its own Back or Forward button or by a link.
+function go(change, moved, arrived) {
+  const before = place(), left = page();
   Object.assign(state, change);
   if (state.area && !state.areas[state.area]) Object.assign(state, { area: null, flow: null, chosen: null });
   const flow = state.flow && flowNow();
@@ -24,7 +25,8 @@ function go(change, moved) {
   if (state.chosen && !describe(content(), state.chosen)) state.chosen = null;
   // An elaboration belongs to one place, so it closes on the way to another.
   if (place() !== before) state.more = false;
-  history.replaceState(null, "", "#" + [state.area || "", state.flow || "", state.flow ? state.step + 1 : ""].join("/").replace(/\/+$/, ""));
+  // Each map and each flow is a page of its own to the browser's Back button. The steps of a flow share one, or leaving a flow would take a press for every step.
+  history[arrived || page() === left ? "replaceState" : "pushState"]({ chosen: state.chosen }, "", "#" + [state.area || "", state.flow || "", state.flow ? state.step + 1 : ""].join("/").replace(/\/+$/, ""));
   render(moved);
 }
 function goTo(full) {
@@ -55,7 +57,7 @@ function drawTop(c, flow) {
   $("#home span").textContent = state.atlas.name;
   $("#trail").replaceChildren(...[
     state.area && (flow ? el("button", { class: "ui", title: "Back to the map of this area", onclick: () => go({ flow: null, chosen: null }) }, nameOfArea(state.area)) : el("h1", {}, nameOfArea(state.area))),
-    flow && el("h1", { "data-el": "flow:" + flow.id, style: { color: flowColour(c, flow.id) } }, flow.name),
+    flow && el("h1", { "data-el": "flow:" + flow.id }, flow.name),
     flow && copyButton("flow", () => copyReference()),
   ].filter(Boolean));
   $("#count").textContent = flow ? `Step ${state.step + 1} of ${visibleSteps(flow, choicesFor(flow)).length}` : "";
@@ -63,13 +65,19 @@ function drawTop(c, flow) {
 // On either side of the toolbar, which floats in the middle.
 const drawFoot = (c) => $("#foot").replaceChildren(el("p", {}, madeOn(state.atlas.snapshot)), el("p", {}, c.notCovered && [el("b", {}, "Not shown: "), ...rich(c, c.notCovered)]));
 
+// Pointing at a flow shows on the map which way it goes, with the what-ifs as they are now.
+function preview(flow) {
+  const show = () => view.trace?.(routeOf(content(), visibleSteps(flow, choicesFor(flow)))), hide = () => view.trace?.(null);
+  return { onpointerenter: show, onpointerleave: hide, onfocus: show, onblur: hide };
+}
+
 function drawInfo() {
   const c = content(), key = state.chosen, info = $("#info");
   const up = state.area && el("button", { class: "link up", onclick: () => go({ area: null, flow: null, chosen: null }) }, `Back to the map of ${state.atlas.name}`);
   if (!key) return info.replaceChildren(
     el("div", {}, up, el("p", {}, rich(c, c.line))),
     // Beside the heading, because below a long list of flows nobody would see it.
-    el("div", {}, el("div", { class: "top" }, c.flows.length > 0 && el("h2", {}, "Follow what happens"), tour && el("button", { class: "link", onclick: tour.start }, "Show me around")), c.flows.map((f) => el("button", { class: "flowbutton", "data-el": "flow:" + f.id, onclick: () => go({ flow: f.id, step: 0 }) }, el("i", { style: { background: flowColour(c, f.id) } }), el("b", {}, f.name), el("span", {}, rich(c, f.line))))));
+    el("div", {}, el("div", { class: "top" }, c.flows.length > 0 && el("h2", {}, "Follow what happens"), tour && el("button", { class: "link", onclick: tour.start }, "Show me around")), c.flows.map((f) => el("button", { class: "flowbutton", "data-el": "flow:" + f.id, onclick: () => go({ flow: f.id, step: 0 }), ...preview(f) }, el("b", {}, f.name), el("span", {}, rich(c, f.line))))));
   const x = describe(c, key), [kind, id] = key.split(":"), full = joinKey(state.area, key), isPlace = kind === "part" || kind === "piece";
   const inside = !state.area && isPlace && state.areas[id], asked = ask.about(full);
   const uses = isPlace ? c.flows.filter((f) => f.steps.some((s) => s.at === id || (kind === "part" && partIdOf(c, s.at) === id))) : [];
@@ -101,7 +109,7 @@ function render(moved) {
   $("#map").hidden = $("#info").hidden = !!flow; $("#flow").hidden = !flow; $("#foot").hidden = !!flow;
   drawTop(c, flow);
   if (!flow) drawFoot(c);
-  if (flow) view = drawFlow($("#flow"), state, c, flow, { step: state.step, choices: choicesFor(flow), moved, more: state.more, onMore: toggleMore, onCopy: copyReference, onStep: toStep,
+  if (flow) view = drawFlow($("#flow"), state, c, flow, { step: state.step, choices: choicesFor(flow), moved, more: state.more, onMore: toggleMore, onCopy: copyReference, onStep: toStep, onMap: () => go({ flow: null }),
     onChoice: (w, value) => { const choices = choicesFor(flow), first = flow.steps.findIndex((s) => s.when && w.id in s.when); choices[w.id] = value; go({ more: false, step: Math.max(0, visibleSteps(flow, choices).findIndex((s) => flow.steps.indexOf(s) >= first)) }, true); } });
   else { drawInfo(); view = drawMap($("#map"), c, { chosen: state.chosen, canOpen: (id) => !state.area && !!state.areas[id], onChoose: (key) => go({ chosen: key }) }); }
   ask.draw(); tour?.draw();
@@ -149,15 +157,21 @@ const tour = await import("./tour.js").then((m) => m.makeTour({
   home: () => go({ area: null, flow: null, chosen: null }), canAsk: () => !state.viewing,
 }), () => null);
 
+// What the address says to show.
+function addressed() {
+  const [area, flow, step] = location.hash.slice(1).split("/");
+  return { area: area && Object.hasOwn(state.areas, area) ? area : null, flow: flow || null, step: (parseInt(step, 10) || 1) - 1 };
+}
+addEventListener("popstate", (e) => { if (started) go({ ...addressed(), chosen: e.state?.chosen || null }, false, true); });
+
 // The first load also starts the page, so it recovers by itself if the server was not ready yet.
 let started = false;
 async function refresh() {
   try {
     await reload();
     if (!started) {
-      const [area, flow, step] = location.hash.slice(1).split("/");
       started = true;
-      go({ area: area && Object.hasOwn(state.areas, area) ? area : null, flow: flow || null, step: (parseInt(step, 10) || 1) - 1 });
+      go(addressed(), false, true);
       tour?.offer();
     }
     if (stopped) { stopped = false; $("#problem").hidden = true; }

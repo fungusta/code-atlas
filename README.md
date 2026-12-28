@@ -49,9 +49,9 @@ Claude reads the code, writes the atlas and checks it, then gives you a link to 
 
 ### 2. Look around
 
-Click a box on the map to read what that part does. Then pick something under **Follow what happens** to go through it one step at a time.
+Click a box on the map to read what that part does. Then point at something under **Follow what happens** to see which parts it goes through, and click it to follow it one step at a time.
 
-![A flow called "Type and see the cat", open at step 2, with a longer explanation beside it](docs/images/step.png)
+![A flow called "Type and see the cat", open at step 3, with a longer explanation beside it](docs/images/step.png)
 
 - **Elaborate more** tells you exactly what happens at a step, and what to watch out for.
 - **The dashed boxes** are what-ifs. Change one to see what would happen instead.

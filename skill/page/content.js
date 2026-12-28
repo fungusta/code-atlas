@@ -72,6 +72,13 @@ export function partIdOf(content, id) {
 export function placeOf(content, id) {
   for (const p of content.parts) { if (p.id === id) return p; for (const x of p.pieces || []) if (x.id === id) return x; }
 }
+// Which part each of these steps is sent from, and the parts and connections they use between them.
+// An answer goes back along the connection it was asked through, so a connection counts in both directions.
+export function routeOf(content, steps) {
+  const at = steps.map((s) => partIdOf(content, s.at)), senders = steps.map((s, i) => (s.starts ? at[i] : s.from ? partIdOf(content, s.from) : at[Math.max(0, i - 1)]));
+  const used = (c) => at.some((to, i) => (c.from === senders[i] && c.to === to) || (c.from === to && c.to === senders[i]));
+  return { senders, parts: new Set([...at, ...senders]), wires: new Set(content.connections.filter(used).map(connId)) };
+}
 // An element's key is "part:backend", "piece:orders", "conn:website-backend", "flow:order" or "step:order:s1".
 export function describe(content, key) {
   const [kind, id, stepId] = key.split(":");
