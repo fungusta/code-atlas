@@ -1,11 +1,11 @@
 // The one command the skill uses: node atlas.mjs <command> <codebase folder> [...]
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync } from "node:fs";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { allChoices, describe, givenIn, paragraphsOf, sayChoices, visibleSteps } from "../page/content.js";
 import { connId } from "../page/layout.js";
 import { checkAll, soundsWrong } from "./check.mjs";
-import { keyHolders, anchorsOf, atlasFile, folder, loadContent, makeLocator, prepare, refuseLinks, writeJson } from "./files.mjs";
+import { keyHolders, anchorsOf, atlasFile, folder, loadContent, makeLocator, maskValues, prepare, refuseLinks, writeJson } from "./files.mjs";
 import { answer, change, isWaiting, poolOf, ticket } from "./pool.mjs";
 import { open } from "./serve.mjs";
 
@@ -15,6 +15,7 @@ const HELP = `node atlas.mjs <command> <codebase folder>
   start       prepare .atlas/ and keep it out of git
   check       check the content; run after every change
   read        print every statement next to its file, to compare with the code
+  masked      print a file with every value that could be a key hidden: node atlas.mjs masked <folder> <file>
   shoot       photograph every page: node atlas.mjs shoot <folder> <folder for pictures>
   open        show the atlas in the browser (keeps running)
   questions   list the waiting questions (--all for every question)
@@ -38,12 +39,19 @@ function start(root) {
   const inside = git(root, "rev-parse", "--is-inside-work-tree") === "true";
   if (!inside) return "Ready. This folder is not in git, so there is nothing to hide .atlas/ from.";
   if (git(root, "check-ignore", "-q", ".atlas/atlas.json") !== null) return "Ready. Git already ignores .atlas/.";
-  // Git's private ignore list, kept on this computer. The project's own .gitignore is never touched.
-  const found = git(root, "rev-parse", "--git-path", "info/exclude"), file = isAbsolute(found) ? found : resolve(root, found);
-  mkdirSync(dirname(file), { recursive: true });
-  const before = existsSync(file) ? readFileSync(file, "utf8") : "";
-  appendFileSync(file, `${before && !before.endsWith("\n") ? "\n" : ""}.atlas/\n`);
-  return `Ready. Added ".atlas/" to ${file}, so git ignores it on this computer only.`;
+  // The folder hides itself, so neither the project's own files nor git's are touched.
+  const file = join(folder(root), ".gitignore"), before = existsSync(file) ? readFileSync(file, "utf8") : "";
+  appendFileSync(file, `${before && !before.endsWith("\n") ? "\n" : ""}*\n`);
+  return "Ready. Git now ignores .atlas/, because of a .gitignore inside it. Nothing outside .atlas/ was changed.";
+}
+
+// The only way to read a file that holds a key: the values are hidden before anyone sees them.
+function masked(root, file) {
+  if (!file) throw new Error("Say which file, by its path inside the codebase.");
+  const { path, problem } = makeLocator(root)({ file });
+  if (problem) throw new Error(problem.replace("anchor", "file"));
+  if (statSync(path).isDirectory()) throw new Error(`"${file}" is a folder.`);
+  return maskValues(readFileSync(path, "utf8")).split("\n").map((l, i) => `${i + 1}: ${l}`).join("\n");
 }
 
 function status(root) {
@@ -160,6 +168,7 @@ async function main([command, where, ...rest]) {
   if (command === "start") return console.log(start(root));
   if (command === "check") return console.log(check(root));
   if (command === "read") return console.log(read(root));
+  if (command === "masked") return console.log(masked(root, rest[0]));
   // Loaded only when asked for, because it needs a browser.
   if (command === "shoot") return void await import("./shoot.mjs");
   if (command === "questions") return console.log(questions(root, rest.includes("--all")));
