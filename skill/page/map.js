@@ -1,10 +1,12 @@
 // The Map: blocks joined by straight arrows. Positions come from layout.js.
 import { describe } from "./content.js";
-import { $$, el, partColour, svg } from "./dom.js";
+import { $, $$, el, partColour, svg } from "./dom.js";
 import { SMALLEST, connId, layoutMap } from "./layout.js";
 
 const px = (b) => ({ left: b.x + "px", top: b.y + "px", width: b.w + "px", height: b.h + "px" });
 const kept = new WeakMap();
+// Whether someone zoomed in on a map that is too small to read when all of it is shown.
+let near = false;
 
 // `onChoose` is told which element was clicked, or null for the background. `canOpen` says which parts have a map of their own.
 export function drawMap(host, content, { chosen, onChoose, canOpen }) {
@@ -35,20 +37,33 @@ export function drawMap(host, content, { chosen, onChoose, canOpen }) {
       const mine = content.connections.filter((c) => (kind === "conn" ? connId(c) === id : c.from === part || c.to === part));
       wires = new Set(mine.map(connId)); parts = new Set([...(kind === "conn" ? [] : [part]), ...mine.flatMap((c) => [c.from, c.to])]);
     }
-    for (const n of $$("[data-part]", sheet)) n.classList.toggle("off", !!parts && !parts.has(n.dataset.part));
-    for (const n of $$("[data-wire]", sheet)) { const on = !!wires && wires.has(n.dataset.wire); n.classList.toggle("on", on); n.classList.toggle("off", !!wires && !on); }
+    light(parts, wires);
     for (const n of $$("[data-el]", sheet)) n.classList.toggle("chosen", n.dataset.el === chosen);
   };
+  // Everything but these parts and connections fades. Without any, nothing does.
+  const light = (parts, wires) => {
+    for (const n of $$("[data-part]", sheet)) n.classList.toggle("off", !!parts && !parts.has(n.dataset.part));
+    for (const n of $$("[data-wire]", sheet)) { const on = !!wires && wires.has(n.dataset.wire); n.classList.toggle("on", on); n.classList.toggle("off", !!wires && !on); }
+  };
   const fit = () => {
-    const room = host.getBoundingClientRect(), k = Math.max(SMALLEST, Math.min(1.1, (room.width - 16) / map.width, (room.height - 8) / map.height));
+    // All of the map is shown, however small that makes it. Where that is too small to read, it can be zoomed in on.
+    const room = host.getBoundingClientRect(), all = Math.max(.1, Math.min(1.1, (room.width - 16) / map.width, (room.height - 8) / map.height)), k = near ? Math.max(SMALLEST, all) : all;
+    zoom.hidden = all >= SMALLEST;
+    zoom.textContent = near ? "Show all" : "Zoom in";
     // Scaling does not change the room an element takes up, so give the difference back.
     sheet.style.margin = `0 ${map.width * (k - 1)}px ${map.height * (k - 1)}px 0`;
     sheet.style.transform = `translate(${Math.max(0, (room.width - map.width * k) / 2)}px,${Math.max(0, (room.height - map.height * k) / 2)}px) scale(${k})`;
+  };
+  const zoom = $("#zoom");
+  zoom.onclick = () => {
+    near = !near; fit();
+    const around = ($(".chosen", sheet) || sheet).getBoundingClientRect(), view = host.getBoundingClientRect();
+    host.scrollBy((around.left + around.right - view.left - view.right) / 2, (around.top + around.bottom - view.top - view.bottom) / 2);
   };
   host.onclick = (e) => onChoose(e.target.closest("[data-el]")?.dataset.el || null);
   host.onkeydown = (e) => { if (["Enter", " "].includes(e.key) && e.target.matches(".grab")) { e.preventDefault(); onChoose(e.target.dataset.el); } };
   host.onpointerover = (e) => { if (!chosen) mark(e.target.closest("[data-el]")?.dataset.el); };
   host.onpointerleave = () => mark(chosen);
   mark(chosen); fit();
-  return { resize: fit };
+  return { resize: fit, trace: (route) => (route ? light(route.parts, route.wires) : mark(chosen)) };
 }

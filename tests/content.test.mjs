@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { goesWrong, matters, referenceTo, tourExample, tourStage, tourStages } from "../skill/page/content.js";
+import { goesWrong, matters, referenceTo, routeOf, tourExample, tourStage, tourStages } from "../skill/page/content.js";
+import { connId } from "../skill/page/layout.js";
 
 // Someone who is not signed in can never already be a member, so the second question only matters for the rest.
 const flow = {
@@ -51,6 +52,17 @@ test("an answer that fails is wrong, also where the usual one ends badly in anot
   assert.equal(goesWrong(f, how, 1, { how: 1, lost: false }), true);
   assert.equal(goesWrong(f, how, 0, { how: 0, lost: false }), false);
   assert.equal(goesWrong(f, lost, true, { how: 0, lost: true }), true);
+});
+test("a flow's route holds only the parts and connections its steps use", () => {
+  const content = {
+    parts: [{ id: "web", pieces: [{ id: "form" }] }, { id: "server" }, { id: "store" }, { id: "mail" }],
+    connections: [{ from: "web", to: "server" }, { from: "server", to: "store" }, { from: "web", to: "store" }, { from: "server", to: "mail" }],
+  };
+  const route = routeOf(content, [{ id: "a", at: "form" }, { id: "b", at: "server" }, { id: "c", at: "store" }, { id: "d", at: "web", from: "server" }, { id: "e", at: "mail", starts: true }]);
+  assert.deepEqual(route.senders, ["web", "web", "server", "server", "mail"]);
+  assert.deepEqual([...route.parts].sort(), ["mail", "server", "store", "web"]);
+  // The website and the store are both used, but never talk to each other here. Nothing was sent to the mail either.
+  assert.deepEqual([...route.wires], [connId(content.connections[0]), connId(content.connections[1])]);
 });
 test("a reference leads to the step, its case and its code", () => {
   const content = { parts: [{ id: "web", name: "Website", anchor: { file: "web.ts" }, pieces: [{ id: "door", name: "Front door", anchor: { file: "door.ts", symbol: "open" } }] }] };

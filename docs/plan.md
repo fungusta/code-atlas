@@ -98,6 +98,10 @@ Step 1 comes first because automatic layout is the biggest unknown. If it doesn'
 - **Keys inside ordinary code** (2026-12-26): `status` names files that seem to hold a real key, never the key itself, because an agent that has to open a file to find out has already shown it. Two of the 22 test codebases had one.
 - **The check hints at faults that are not called one** (2026-12-26): it lists sentences that sound like a fault. It only advises, because many such sentences are fine, and a check that insisted would make agents call everything a bug.
 - **Every change to the page is compared in pictures** (2026-12-28): `npm run visual` photographs the page before and after a change, on the same content, and shows what differs side by side. An invented bookshop has at least one of everything the page can draw, because no real sample had an Elaboration, and so a changed "Elaborate more" button went unnoticed. Keeping approved pictures in the repository was considered, but text is drawn differently on each system, so they would only match on one computer. Allowing small differences was considered too, but it would hide small mistakes; the browser is told to redraw whole pages instead, which made unchanged pages come out exactly the same.
+- **Pointing at a Flow lights up its way on the Map** (2026-12-28): only the Parts and Connections it uses stay bright, with the what-ifs as they are set.
+- **Only Parts have a colour** (2026-12-28): each Flow had one too, from similar shades, so a Flow looked as if it belonged to a Part it never goes through. The path taken in a Flow is now dark, like a lit-up Connection on the Map.
+- **Ways out of a Flow** (2026-12-28): the last step has "Return to map" beside "Back". The browser's Back button goes from a Flow to the Map; the steps of a Flow count as one page, or leaving it would take a press for every step.
+- **The whole Map is always shown** (2026-12-28): it used to stop shrinking at 60% to stay readable, which cut it off in a small window. Below that size there is now a "Zoom in" button.
 
 ## Left for later
 

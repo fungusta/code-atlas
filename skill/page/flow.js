@@ -1,9 +1,10 @@
 // A Flow: one column for each part, with the steps running down the page.
-import { goesWrong, matters, partIdOf, placeOf, visibleSteps, whatIfSpot } from "./content.js";
-import { $, $$, calm, closeButton, copyButton, el, flowColour, moreButton, moreText, partColour, rich, sourceLink, stepButtons, svg } from "./dom.js";
+import { goesWrong, matters, partIdOf, placeOf, routeOf, visibleSteps, whatIfSpot } from "./content.js";
+import { $, $$, calm, closeButton, copyButton, el, moreButton, moreText, partColour, rich, sourceLink, stepButtons, svg } from "./dom.js";
 import { ROLES } from "./layout.js";
 
 const DOT = 5, TURN = 22; // how far below a card's top edge its arrow arrives
+const TAKEN = "#1d2b38"; // the path so far, in the same ink as a connection that is lit up on the map
 
 // Where each what-if was when it was last used, counted from the left of the view. An answer can add or remove columns,
 // and a button must not slip away from under the pointer that just pressed it.
@@ -15,14 +16,14 @@ function whatIfControl(w, value, wrong, onPick) {
   return el("div", { class: "whatif" }, el("b", {}, w.question), el("div", { class: "options" }, w.options.map((o, i) => el("button", { "aria-pressed": String(value === i), class: wrong(i) ? "wrong" : "", onclick: () => onPick(i) }, o))));
 }
 
-export function drawFlow(host, state, content, flow, { step, choices, moved, more, onMore, onStep, onChoice, onCopy }) {
-  const steps = visibleSteps(flow, choices), colour = flowColour(content, flow.id), partAt = (id) => partIdOf(content, id);
-  const senders = steps.map((s, i) => partAt(s.starts ? s.at : s.from || (i ? steps[i - 1].at : s.at)));
+export function drawFlow(host, state, content, flow, { step, choices, moved, more, onMore, onStep, onChoice, onCopy, onMap }) {
+  const steps = visibleSteps(flow, choices), partAt = (id) => partIdOf(content, id);
+  const { senders, parts: used } = routeOf(content, steps);
   if (held.flow !== flow.id) held = { flow: flow.id, at: {} };
-  const roles = Object.keys(ROLES), used = new Set([...steps.map((s) => partAt(s.at)), ...senders]);
+  const roles = Object.keys(ROLES);
   const cols = content.parts.filter((p) => used.has(p.id)).sort((a, b) => roles.indexOf(a.role) - roles.indexOf(b.role));
   const was = $(".lanes", host), keep = [was?.scrollLeft || 0, was?.scrollTop || 0];
-  const grid = el("div", { class: "grid", style: { "--n": cols.length, "--c": colour } });
+  const grid = el("div", { class: "grid", style: { "--n": cols.length, "--c": TAKEN } });
   // Keeps what scrolls away from showing between the columns' names.
   grid.append(el("div", { class: "headback" }));
   cols.forEach((p, i) => {
@@ -46,7 +47,7 @@ export function drawFlow(host, state, content, flow, { step, choices, moved, mor
     grid.append(el("div", { class: `card ${now ? "now" : i < step ? "past" : "later"}${s.bad ? " bad" : ""}`, "data-el": `step:${flow.id}:${s.id}`, style: { gridRow: row++, gridColumn: col + 1 }, onclick: () => { if (!now) onStep(i); } },
       el("button", { class: "title", "aria-current": now && "step" }, el("span", { class: "where" }, `${i + 1}. ${place.name}`), el("b", {}, s.title)),
       now && el("p", {}, rich(content, s.text)), now && s.more && moreButton(more, onMore), now && sourceLink(state, s.anchor || place.anchor, true),
-      now && copyButton("step", () => onCopy(s)), now && stepButtons(i, steps.length - 1, onStep)));
+      now && copyButton("step", () => onCopy(s)), now && stepButtons(i, steps.length - 1, onStep, onMap)));
   });
   // A column is too narrow for this much text, so it pops up beside the card, over the other columns.
   const shown = steps[step], deeper = more && shown.more && el("div", { class: "deeper" + (shown.bad ? " bad" : ""), "data-el": `step:${flow.id}:${shown.id}` }, closeButton(onMore), moreText(content, shown.more));
@@ -74,14 +75,14 @@ export function drawFlow(host, state, content, flow, { step, choices, moved, mor
     for (const n of $$(".split", grid)) { n.style.transform = ""; n.style.maxWidth = most - least + "px"; }
     const cards = $$(".card", grid).map(at), heads = $$(".lanehead", grid).map(at), headBottom = $(".lane", grid).getBoundingClientRect().top - zero.top + $(".lanehead", grid).offsetHeight;
     const tip = (id, fill) => svg("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 11, markerHeight: 11, orient: "auto", markerUnits: "userSpaceOnUse" }, svg("path", { d: "M0,0L10,5L0,10Z", fill }));
-    const lines = svg("svg", { class: "thread" }, svg("defs", {}, tip("t-go", colour), tip("t-bad", "#b3261e"), tip("t-later", "#8a9caa")));
+    const lines = svg("svg", { class: "thread" }, svg("defs", {}, tip("t-go", TAKEN), tip("t-bad", "#b3261e"), tip("t-later", "#8a9caa")));
     // A what-if sits on the line it can change, as far as there is room for it. Once used it stays put, but never leaves that line.
     const centre = (i, x) => { for (const n of $$(`.split[data-before="${i}"]`, grid)) { const r = at(n), half = (r.r - r.l) / 2, was = held.at[n.dataset.whatif]; const near = Math.max(0, half - 24), mid = was === undefined ? x : Math.max(x - near, Math.min(x + near, was + seen)); n.style.transform = `translateX(${Math.max(least + half, Math.min(most - half, mid)) - r.x}px)`; } };
     const dotted = [], drawn = [];
     steps.forEach((s, i) => {
       const own = partAt(s.at), from = senders[i], card = cards[i];
       if (s.starts) {
-        if (i) lines.append(svg("circle", { cx: card.x, cy: card.t - DOT - 3, r: DOT, class: i > step ? "later" : s.bad ? "bad" : "", fill: colour }));
+        if (i) lines.append(svg("circle", { cx: card.x, cy: card.t - DOT - 3, r: DOT, class: i > step ? "later" : s.bad ? "bad" : "", fill: TAKEN }));
         return centre(i, card.x);
       }
       // The latest earlier step in the sender's column, or the top of the column if it has not appeared yet.
@@ -95,7 +96,7 @@ export function drawFlow(host, state, content, flow, { step, choices, moved, mor
       const again = from !== own && k !== i - 1;
       (again ? dotted : drawn).push({ x: start.x, from: start.y, to: from === own ? card.t : y });
       if (again) lines.firstChild.after(svg("path", { d: `M${start.x},${start.y}L${start.x},${y}`, class: "wait" }));
-      const path = svg("path", { d: again ? `M${start.x},${y}L${end},${y}` : from === own ? `M${start.x},${start.y}L${start.x},${card.t}` : `M${start.x},${start.y}L${start.x},${y}L${end},${y}`, class: kind, stroke: kind === "go" ? colour : undefined, "marker-end": `url(#t-${kind})` });
+      const path = svg("path", { d: again ? `M${start.x},${y}L${end},${y}` : from === own ? `M${start.x},${start.y}L${start.x},${card.t}` : `M${start.x},${start.y}L${start.x},${y}L${end},${y}`, class: kind, stroke: kind === "go" ? TAKEN : undefined, "marker-end": `url(#t-${kind})` });
       // Steps still to come are drawn first, so they never cover the path taken so far.
       if (past) lines.append(path); else lines.firstChild.after(path);
       if (s.carries && from !== own) {
