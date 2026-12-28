@@ -117,13 +117,22 @@ test("a damaged question file is left alone", async () => {
   assert.equal(readFileSync(file, "utf8"), "{ half");
 });
 
-test("start hides .atlas from git once, without touching .gitignore", () => {
-  const root = codebase({ git: true }), exclude = join(root, ".git", "info", "exclude");
-  assert.match(cli(["start", root]).stdout, /Added/);
+test("start hides .atlas from git by a file of its own, and changes nothing outside .atlas", () => {
+  const root = codebase({ git: true }), exclude = join(root, ".git", "info", "exclude"), hidden = () => !execFileSync("git", ["-C", root, "status", "--short"], { encoding: "utf8" }).includes("atlas");
+  const before = existsSync(exclude) && readFileSync(exclude, "utf8");
+  assert.ok(!hidden());
+  assert.match(cli(["start", root]).stdout, /Ready\. Git now ignores/);
+  assert.ok(hidden());
   assert.match(cli(["start", root]).stdout, /already ignores/);
-  assert.equal(readFileSync(exclude, "utf8").split("\n").filter((l) => l === ".atlas/").length, 1);
+  assert.equal(readFileSync(join(root, ".atlas", ".gitignore"), "utf8"), "*\n");
+  assert.equal(existsSync(exclude) && readFileSync(exclude, "utf8"), before);
   assert.ok(!existsSync(join(root, ".gitignore")));
-  assert.ok(!execFileSync("git", ["-C", root, "status", "--short"], { encoding: "utf8" }).includes("atlas"));
+});
+test("start adds to a .gitignore that is already in .atlas but does not hide it", () => {
+  const root = codebase({ git: true }), own = join(root, ".atlas", ".gitignore");
+  writeFileSync(own, "old");
+  cli(["start", root]);
+  assert.equal(readFileSync(own, "utf8"), "old\n*\n");
 });
 
 test("the agent can list, answer and archive from the command line", async () => {
@@ -159,6 +168,33 @@ test("status names code that seems to hold a key, before anybody opens it, and n
     const said = cli(["status", root]).stdout;
     assert.match(said, /seems to hold a real key[^\n]*: config\.js\n/);
     assert.ok(!said.includes(made));
+  }
+});
+test("masked prints a file that holds a key without its values", () => {
+  const root = codebase(), key = ["sk", "live", "9fK2mQ7xW4bT8nZ3"].join("_"), mixed = "QmZxTrWpLkJhGfDsAqWeRtYu";
+  // Each of these values has to be hidden, and the words around it kept.
+  const hide = {
+    [`const API_KEY = "${key}";`]: key, [`send("${key}");`]: key, [`<meta name="x" content="${key}">`]: key, [`fetch("https://a.example/v1?k=${key}")`]: key,
+    [`password: string = 'hunter two'`]: "hunter two", [`"passwd": "short"`]: "short", [`if (password === "letmein") {`]: "letmein", [`"api-key" => 'abc'`]: "abc", [`token := "it\\"s-mine"`]: "s-mine",
+    [`db_password: plainword`]: "plainword", [`SECRET=plainword`]: "plainword", [`const token = ${"1234567890"};`]: "1234567890",
+    [`"postgres://admin:pa55@db.example/shop"`]: "pa55", [`Authorization: Bearer abcdefghij`]: "abcdefghij", [`connect("root", "s3cret!pw")`]: "s3cret!pw", [`use("${mixed}")`]: mixed,
+  };
+  const pem = ["-----BEGIN RSA PRIVATE " + "KEY-----", "MIIabcdef", "ghijkl", "-----END RSA PRIVATE " + "KEY-----"];
+  writeFileSync(join(root, "config.js"), [...Object.keys(hide), ...pem, "function total(items) { return items.length; }"].join("\n"));
+  const { stdout, status } = cli(["masked", root, "config.js"]), lines = stdout.split("\n");
+  assert.equal(status, 0);
+  Object.entries(hide).forEach(([code, value], i) => { const said = lines.find((l) => l.startsWith(`${i + 1}: `)); assert.ok(said.includes("[masked]") && !said.includes(value), `${code} became ${said}`); });
+  assert.match(stdout, /^1: const API_KEY = "\[masked\]";$/m);
+  assert.match(stdout, /https:\/\/a\.example\/v1/);
+  assert.ok(!/MIIabcdef|ghijkl/.test(stdout));
+  // What explains the code stays readable, on its own line number.
+  assert.match(stdout, new RegExp(`^${Object.keys(hide).length + pem.length + 1}: function total\\(items\\) \\{ return items\\.length; \\}$`, "m"));
+});
+test("masked never opens a secrets file, a folder or anything outside the codebase", () => {
+  const root = codebase();
+  for (const [file, why] of [[".env", /may hold secrets/], ["../other.js", /outside the codebase/], ["gone.js", /does not exist/], [".", /is a folder/], [undefined, /Say which file/]]) {
+    const { stdout, stderr, status } = cli(["masked", root, ...(file ? [file] : [])]);
+    assert.equal(status, 1); assert.equal(stdout, ""); assert.match(stderr, why);
   }
 });
 test("status says what changed and when to start fresh", () => {

@@ -88,6 +88,25 @@ export function keyHolders(root) {
   });
 }
 
+// Hides the values in code, so that a file which holds a key can be explained without anyone reading the key.
+// It would rather hide too much: a hidden word costs a little, a shown key has to be replaced.
+const HIDDEN = "[masked]", NAMED = "(?:secret|(?:api|private|access|signing|encryption)[_-]?key|token(?!iz)|passw(?:or)?d|passphrase|pwd|credential|auth(?!ors?\\b))[\\w-]{0,60}[\"'`]?\\s{0,20}(?::\\s{0,20}[\\w<>|]{1,40}\\s{0,20}(?==))?[:=]{1,3}>?\\s{0,20}";
+const VALUES = [
+  // A private key in several lines. Each line stays a line, so that the numbers still fit.
+  [/-----BEGIN [A-Z ]*PRIVATE KEY[\s\S]*?(?:-----END [A-Z ]*-----|$)/g, (all) => all.replace(/[^\n]+/g, HIDDEN)],
+  // Whatever is given to a name such as "password": in quotes, as the rest of a settings line, or holding a number.
+  [new RegExp(`(${NAMED})(["'\`])((?:\\\\.|(?!\\2)[^\\\\\\n])+)`, "gi"), (all, name, quote) => name + quote + HIDDEN],
+  [new RegExp(`(${NAMED})([^\\s"'\`(){}\\[\\],;]+)(?=[^\\S\\n]*\\r?$)`, "gim"), (all, name) => name + HIDDEN],
+  [new RegExp(`(${NAMED})(?=[^\\s"'\`(){}\\[\\],;]*\\d)[^\\s"'\`(){}\\[\\],;]+`, "gi"), (all, name) => name + HIDDEN],
+  [/\b(bearer|basic)[^\S\n]+[\w+/=.~-]{8,}/gi, (all, kind) => `${kind} ${HIDDEN}`],
+  [/(:\/\/[^\s/:@"'`]{0,200}:)[^\s/@"'`]+(?=@)/g, (all, before) => before + HIDDEN],
+  // Anything long that mixes letters and numbers, wherever it stands.
+  [/[\w+/=~-]{16,}/g, (all) => (/\d/.test(all) && /[a-z]/i.test(all) ? HIDDEN : all)],
+  // A quoted text without spaces that is long, or holds a number. A web address says what the code talks to, and its secret bits are hidden above.
+  [/(["'`])([^\s"'`]{8,})\1/g, (all, quote, text) => (!/^(?:https?:\/\/|\.{0,2}\/)/.test(text) && (/\d/.test(text) || /^[\w+/=~-]{20,}$/.test(text)) ? quote + HIDDEN + quote : all)],
+];
+export const maskValues = (text) => VALUES.reduce((t, [pattern, hide]) => t.replace(pattern, hide), text);
+
 /* ---------- reasons ---------- */
 // The same words, however they are wrapped, commented, emphasised or quoted.
 const plainWords = (text) => text.split("\n").map((l) => l.replace(/^\s*(?:\/\*+|\*+\/?|\/\/[/!]?|#+!?|--+|;+|%+|<!--|>|"""|''')\s?/, "")).join(" ")

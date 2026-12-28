@@ -79,7 +79,7 @@ Step 1 comes first because automatic layout is the biggest unknown. If it doesn'
 
 ## Safety rules
 
-- The skill never changes the codebase it explains. It writes only inside `.atlas/`, plus one line in `.git/info/exclude`, git's private ignore list on this computer, so git ignores the folder. That line does not touch the project's own files.
+- The skill never changes the codebase it explains. It writes only inside `.atlas/`. A `.gitignore` in that folder makes git ignore it.
 - It never opens or shows files that hold secrets, such as `.env`.
 - The server accepts connections only from this computer, and only from the Atlas page itself, so another website open in the browser cannot read or add Questions.
 - Text from the codebase and from Questions is always shown as plain text.
@@ -103,6 +103,8 @@ Step 1 comes first because automatic layout is the biggest unknown. If it doesn'
 - **Ways out of a Flow** (2026-12-28): the last step has "Return to map" beside "Back". The browser's Back button goes from a Flow to the Map; the steps of a Flow count as one page, or leaving it would take a press for every step.
 - **The whole Map is always shown** (2026-12-28): it used to stop shrinking at 60% to stay readable, which cut it off in a small window. Below that size there is now a "Zoom in" button.
 - **A peek at an Elaboration** (2026-12-28): pointing at "Elaborate more" shows it until the pointer leaves, and pressing keeps it open. The button is no longer an underlined word, which looked like a link to somewhere else.
+- **A command hides the keys** (2026-12-28): `masked` prints a file with every value that could be a key already hidden, and is the only way the skill reads a file that holds one. Before, agents were told to mask the values without being told how, which Snyk's audit of the skill flagged: whoever masks by hand can get it wrong, and has then already shown the key. Never reading such files was considered, but an app of one page is sometimes nothing else. It hides too much rather than too little, and still cannot promise to know every key.
+- **`.atlas/` hides itself from git** (2026-12-28): `start` writes a `.gitignore` inside the folder. It used to add a line to `.git/info/exclude`, the only thing the skill wrote elsewhere, which the same audit flagged. The line that an older Atlas left there does no harm and stays.
 
 ## Left for later
 
