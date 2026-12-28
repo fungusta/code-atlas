@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "next": 5,
+  "questions": [
+    { "id": "q1", "turn": 2, "about": [], "messages": [
+      { "who": "person", "text": "What happens when the shop is restarted?", "at": "2026-12-01T09:00:00.000Z" },
+      { "who": "agent", "text": "Nothing is lost, because every order is in the database.\n\nTwo things start again by themselves:\n\n- the website, in `website.py`\n- the nightly job\n\n```\npython -m shop\n```", "at": "2026-12-01T09:05:00.000Z" }] },
+    { "id": "q2", "turn": 2, "about": [{ "el": "part:backend", "name": "Shop server", "file": "shop/orders.py" }, { "el": "part:db", "name": "Database", "file": "shop/database.py" }], "messages": [
+      { "who": "person", "text": "Which of these two decides the price?", "at": "2026-12-01T09:10:00.000Z" },
+      { "who": "agent", "text": "The shop server does. It reads the price again for every order.", "at": "2026-12-01T09:15:00.000Z" }] },
+    { "id": "q3", "turn": 3, "about": [{ "el": "step:order:save", "name": "Save the order", "file": "shop/orders.py", "symbol": "place_order" }], "seen": "Order a book. How many payments fail? The first", "messages": [
+      { "who": "person", "text": "Why is it saved before it is paid?", "at": "2026-12-01T09:20:00.000Z" },
+      { "who": "agent", "text": "So that a lost reply never orders twice.", "at": "2026-12-01T09:25:00.000Z" },
+      { "who": "person", "text": "And who removes the ones that are never paid?", "at": "2026-12-01T09:30:00.000Z" }] },
+    { "id": "q4", "turn": 1, "about": [{ "el": "part:cards", "name": "Card company", "file": "shop/cards.py" }], "messages": [
+      { "who": "person", "text": "How long does it wait for an answer?", "at": "2026-12-01T09:35:00.000Z" }] }
+  ]
+}

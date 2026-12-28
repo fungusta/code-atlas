@@ -1,0 +1,60 @@
+{
+  "format": 1,
+  "name": "Corner Bookshop",
+  "line": "An invented online bookshop. {website|People order books}, and {backend|the shop} takes the money.",
+  "notCovered": "The newsletter, and `tools/`, which only the owner runs.",
+  "snapshot": { "date": "2026-12-01", "version": "1.4.0" },
+  "parts": [
+    { "id": "website", "name": "Shop website", "role": "people", "does": "where people choose and pay", "line": "Shows the books and holds the basket until somebody orders.",
+      "anchor": { "file": "shop/website.py" },
+      "pieces": [
+        { "id": "shelf", "name": "Shelf", "line": "Lists every book that can be ordered.", "anchor": { "file": "shop/website.py", "symbol": "show_books" } },
+        { "id": "basket", "name": "Basket", "line": "Holds what somebody chose, and sends it off.", "anchor": { "file": "shop/website.py", "symbol": "checkout" } }
+      ] },
+    { "id": "night", "name": "Nightly job", "role": "trigger", "does": "counts the books at night", "line": "Starts by itself every night. Nobody has to press anything.", "anchor": { "file": "jobs/nightly.py" } },
+    { "id": "backend", "name": "Shop server", "role": "work", "does": "checks an order, then takes the money", "line": "Everything that must be right happens here, whatever {website|the website} says.",
+      "anchor": { "file": "shop/orders.py" },
+      "more": { "what": "An order is saved, then paid, and only then are the books taken off the shelf.", "watch": "A price is read again here. The one that {basket|the basket} shows is never charged." },
+      "pieces": [
+        { "id": "orders", "name": "Orders", "line": "Saves an order and takes the money for it.", "anchor": { "file": "shop/orders.py", "symbol": "place_order" },
+          "more": { "what": "Each order has its own number, which goes to {cards|the card company} with the payment.", "why": "A reply that gets lost must not lead to a second order.", "whyFrom": { "file": "shop/orders.py", "quote": "so a lost reply never orders twice" } } },
+        { "id": "stock", "name": "Stock", "line": "Knows how many of each book are left.", "anchor": { "file": "shop/stock.py" } }
+      ] },
+    { "id": "db", "name": "Database", "role": "memory", "does": "remembers orders and books", "line": "The only place where an order outlives a restart.", "anchor": { "file": "shop/database.py" } },
+    { "id": "cards", "name": "Card company", "role": "outside", "does": "takes the money", "line": "Another company's service. It says yes or no, sometimes after a long wait.", "anchor": { "file": "shop/cards.py" } }
+  ],
+  "connections": [
+    { "from": "website", "to": "backend", "label": "order", "line": "Sends the basket when somebody orders.", "anchor": { "file": "shop/website.py", "symbol": "checkout" } },
+    { "from": "night", "to": "backend", "label": "count", "line": "Asks for the books to be counted.", "anchor": { "file": "jobs/nightly.py" } },
+    { "from": "backend", "to": "db", "label": "read and save", "line": "Every order and every count ends up here.", "anchor": { "file": "shop/database.py", "symbol": "save" } },
+    { "from": "backend", "to": "cards", "label": "charge", "line": "Asks for the money, once for each try.", "anchor": { "file": "shop/cards.py", "symbol": "charge" } }
+  ],
+  "flows": [
+    { "id": "order", "name": "Order a book", "line": "From a full basket to a paid order.", "anchor": { "file": "shop/website.py", "symbol": "checkout" },
+      "whatIfs": [
+        { "id": "full", "question": "What if the order cannot be saved?" },
+        { "id": "tries", "question": "How many payments fail?", "options": ["None", "The first", "All three"] }
+      ],
+      "steps": [
+        { "id": "send", "at": "basket", "title": "Send the basket", "text": "Somebody presses Order. {basket|The basket} goes to {backend|the shop} as it is." },
+        { "id": "save", "at": "orders", "title": "Save the order", "text": "The order gets a number and is saved as `unpaid`.", "carries": "basket", "when": { "full": false },
+          "more": { "what": "The number is made first, then the order is saved with it. A second press finds the same number and changes nothing.", "why": "A reply that gets lost must not lead to a second order.", "whyFrom": { "file": "shop/orders.py", "quote": "so a lost reply never orders twice" }, "watch": "Possible bug: an order that is never paid stays saved for good. It should be removed after a day." } },
+        { "id": "keep", "at": "db", "title": "Keep it", "text": "The order is now safe, even if everything stops here.", "carries": "order", "when": { "full": false } },
+        { "id": "refuse", "at": "orders", "title": "Give up", "text": "Nothing was saved, so nothing is charged. The person is asked to try later.", "carries": "basket", "bad": true, "when": { "full": true },
+          "more": { "watch": "The basket is kept, so nobody has to choose their books again." } },
+        { "id": "charge", "at": "cards", "from": "backend", "title": "Take the money", "text": "The card company is asked for the money.", "carries": "amount", "when": { "full": false, "tries": [0] } },
+        { "id": "again", "at": "cards", "from": "backend", "title": "Ask twice", "text": "The first try fails and the second one works.", "carries": "amount", "when": { "full": false, "tries": [1] } },
+        { "id": "declined", "at": "cards", "from": "backend", "title": "Say no", "text": "Three tries fail, and there is no fourth.", "carries": "amount", "bad": true, "when": { "full": false, "tries": [2] } },
+        { "id": "paid", "at": "orders", "title": "Mark it as paid", "text": "The order becomes `paid`, and the books are put aside.", "carries": "yes", "when": { "full": false, "tries": [0, 1] } },
+        { "id": "stop", "at": "orders", "title": "Cancel the order", "text": "The order is cancelled, and the books stay on the shelf.", "carries": "no", "bad": true, "when": { "full": false, "tries": [2] } }
+      ] },
+    { "id": "count", "name": "Count the books", "line": "Every night, without anybody asking.", "anchor": { "file": "jobs/nightly.py" },
+      "steps": [
+        { "id": "wake", "at": "night", "title": "Wake up", "text": "The job starts at night." },
+        { "id": "tally", "at": "stock", "title": "Count", "text": "The books are counted, one shelf at a time.", "carries": "count" },
+        { "id": "note", "at": "db", "title": "Save the count", "text": "Tonight's count replaces the one from yesterday.", "carries": "count" },
+        { "id": "look", "at": "shelf", "title": "Open the shop", "text": "Somebody opens the website in the morning.", "starts": true },
+        { "id": "ask", "at": "stock", "title": "Look up the count", "text": "The shop reads the count that was saved in the night.", "carries": "which books" }
+      ] }
+  ]
+}

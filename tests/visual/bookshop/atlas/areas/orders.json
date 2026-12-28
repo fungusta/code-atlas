@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "name": "Orders",
+  "line": "A closer look at how an order is saved and paid.",
+  "snapshot": { "date": "2026-12-01" },
+  "parts": [
+    { "id": "basket", "name": "Basket", "role": "people", "does": "asks for an order", "line": "Sends what somebody chose.", "anchor": { "file": "shop/website.py", "symbol": "checkout" } },
+    { "id": "place", "name": "Placing", "role": "work", "does": "saves, then pays", "line": "Turns a basket into an order.", "anchor": { "file": "shop/orders.py", "symbol": "place_order" } },
+    { "id": "rows", "name": "Saved orders", "role": "memory", "does": "remembers each order", "line": "One row for each order.", "anchor": { "file": "shop/database.py" } }
+  ],
+  "connections": [
+    { "from": "basket", "to": "place", "label": "order", "line": "Asks for an order.", "anchor": { "file": "shop/website.py", "symbol": "checkout" } },
+    { "from": "place", "to": "rows", "label": "save", "line": "Saves the order before it is paid.", "anchor": { "file": "shop/orders.py", "symbol": "place_order" } }
+  ],
+  "flows": [
+    { "id": "number", "name": "Give it a number", "line": "How an order gets its number.", "anchor": { "file": "shop/orders.py", "symbol": "place_order" },
+      "steps": [
+        { "id": "a", "at": "basket", "title": "Ask", "text": "The basket asks for an order." },
+        { "id": "b", "at": "place", "title": "Choose a number", "text": "The next free number is taken.", "carries": "books" },
+        { "id": "c", "at": "rows", "title": "Keep it", "text": "The number is saved with the order.", "carries": "number" }
+      ] }
+  ]
+}
