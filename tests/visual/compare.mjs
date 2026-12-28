@@ -42,10 +42,10 @@ function shoot(skill, root, dir) {
 }
 
 async function photographAll(skill, roots, dir, browser) {
-  const all = { pictures: {}, errors: [], faults: [], words: [] };
-  const add = (name, { pictures, errors, faults = [], words = [] }) => {
+  const all = { pictures: {}, errors: [], faults: [], words: [], missing: {} };
+  const add = (name, { pictures, errors, faults = [], words = [], missing = {} }) => {
     for (const [k, shows] of Object.entries(pictures)) all.pictures[`${name}/${k}`] = shows;
-    all.errors.push(...errors.map((e) => `${name}: ${e}`)); all.faults.push(...faults.map((f) => `${name}/${f}`)); all.words.push(...words);
+    all.errors.push(...errors.map((e) => `${name}: ${e}`)); all.faults.push(...faults.map((f) => `${name}/${f}`)); all.words.push(...words); Object.assign(all.missing, missing);
   };
   add("bookshop", await shoot(skill, roots.bookshop, join(dir, "bookshop")));
   add("busy", await shoot(skill, roots.busy, join(dir, "busy")));
@@ -108,6 +108,8 @@ async function main() {
     }
     const list = (title, items) => (items.length ? [`\n## ${title}\n`, ...items.map((x) => "- " + x)] : []);
     const where = (c) => `${c.boxes.length} ${c.boxes.length === 1 ? "place" : "places"}, ${c.pixels} ${c.pixels === 1 ? "pixel" : "pixels"}`;
+    // What only the older version lacks is new, so it is listed with the pictures that are only there after.
+    for (const [side, other] of [[before, after], [after, null]]) for (const [view, why] of Object.entries(side.missing)) if (!other || view in other.missing) side.errors.push("views: " + why);
     // One mistake in the page's code can show up in every picture.
     const all = [...new Set([...before.errors.map((e) => "Before, " + e), ...after.errors.map((e) => "After, " + e)].map((e) => e.split("\n")[0]))], errors = all.length > 12 ? [...all.slice(0, 12), `and ${all.length - 12} more`] : all;
     const report = [`# The page, compared with ${against}\n`, `${changed.length} of ${both.length} pictures changed, and ${both.length - changed.length} are exactly the same.`,

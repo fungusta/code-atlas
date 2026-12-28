@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const LAPTOP = [1280, 720], NARROW = [700, 900];
+const LAPTOP = [1280, 720], NARROW = [700, 900], SMALL = [420, 620];
 const VIEWS = [
   ["arrow", "an arrow selected on the map", async (p) => { await p.locator('#map [data-el^="conn:backend"]').first().focus(); await p.keyboard.press("Enter"); }],
   ["piece", "an elaborated piece that has an area", async (p) => { await p.click('#map [data-el="piece:orders"]'); await p.click(".morebutton"); }],
@@ -27,6 +27,8 @@ const VIEWS = [
   ["narrow-more", "an elaborated step in a narrow window", (p) => p.click(".morebutton"), { size: NARROW, hash: "#/order/2" }],
   ["narrow-ask", "asking in a narrow window", (p) => p.click("#general"), { size: NARROW }],
   ["narrow-questions", "the list of questions in a narrow window", (p) => p.click("#poolbutton"), { size: NARROW }],
+  ["small-map", "a map that is too small to read", null, { size: SMALL }],
+  ["small-zoomed", "that map, zoomed in on", (p) => p.click("#zoom"), { size: SMALL }],
   // Each click does what the tour asks for, and so leads to its next hint.
   ["tour", "the tour", async (p, shoot) => {
     await p.waitForSelector("#tour.welcome:not([hidden])"); await shoot("0-offer", "the offer of a tour");
@@ -36,12 +38,12 @@ const VIEWS = [
   }, { tour: true }],
 ];
 
-// `skill` is the folder of the version to photograph. Says what each picture shows, and what went wrong.
+// `skill` is the folder of the version to photograph. Says what each picture shows, what went wrong, and which views it could not reach.
 export async function photograph({ skill, root, out, browser }) {
   mkdirSync(out, { recursive: true });
   const { makeServer } = await import(pathToFileURL(join(skill, "scripts", "serve.mjs"))), server = makeServer(root);
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
-  const at = `http://127.0.0.1:${server.address().port}/`, said = { pictures: {}, errors: [] }, left = [...VIEWS];
+  const at = `http://127.0.0.1:${server.address().port}/`, said = { pictures: {}, errors: [], missing: {} }, left = [...VIEWS];
   const worker = async () => {
     for (let view; (view = left.shift());) {
       const [name, shows, act, { size = LAPTOP, hash = "", tour, fails } = {}] = view, context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, reducedMotion: "reduce", locale: "en-GB", timezoneId: "UTC" });
@@ -55,7 +57,7 @@ export async function photograph({ skill, root, out, browser }) {
         await page.goto(at + hash); await page.waitForSelector(".box,.card");
         await act?.(page, shoot);
         if (!tour) await shoot("", shows);
-      } catch (e) { said.errors.push(`${name} (${shows}) could not be photographed: ${e.message.split("\n")[0]}`); }
+      } catch (e) { said.missing[name] = `${name} (${shows}) could not be photographed: ${e.message.split("\n")[0]}`; }
       await context.close();
     }
   };
