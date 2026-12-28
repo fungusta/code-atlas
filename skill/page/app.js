@@ -6,7 +6,7 @@ import { drawFlow } from "./flow.js";
 import { ROLES } from "./layout.js";
 import { drawMap } from "./map.js";
 
-const state = { atlas: null, areas: {}, lines: {}, questions: [], old: [], root: "", stamp: "", viewing: null, area: null, flow: null, step: 0, chosen: null, choices: {}, more: false };
+const state = { atlas: null, areas: {}, lines: {}, questions: [], old: [], root: "", stamp: "", viewing: null, area: null, flow: null, step: 0, chosen: null, choices: {}, more: false, peek: false };
 const content = () => (state.area ? state.areas[state.area] : state.atlas);
 const flowNow = () => content().flows.find((f) => f.id === state.flow);
 const choicesFor = (flow) => (state.choices[joinKey(state.area, flow.id)] ??= startChoices(flow));
@@ -24,7 +24,7 @@ function go(change, moved, arrived) {
   if (!flow) state.flow = null; else state.step = Math.max(0, Math.min(state.step, visibleSteps(flow, choicesFor(flow)).length - 1));
   if (state.chosen && !describe(content(), state.chosen)) state.chosen = null;
   // An elaboration belongs to one place, so it closes on the way to another.
-  if (place() !== before) state.more = false;
+  if (place() !== before) { state.more = false; endPeek(); }
   // Each map and each flow is a page of its own to the browser's Back button. The steps of a flow share one, or leaving a flow would take a press for every step.
   history[arrived || page() === left ? "replaceState" : "pushState"]({ chosen: state.chosen }, "", "#" + [state.area || "", state.flow || "", state.flow ? state.step + 1 : ""].join("/").replace(/\/+$/, ""));
   render(moved);
@@ -40,8 +40,40 @@ function goTo(full) {
   go({ step: visibleSteps(flow, choices).indexOf(step) });
 }
 // Drawing again replaces the button, so the keyboard's focus is put back on the new one.
-const toggleMore = () => { go({ more: !state.more }); $(".morebutton")?.focus({ preventScroll: true }); };
-const back = () => { if (state.more) toggleMore(); else if (state.flow) go({ flow: null }); else if (state.chosen) go({ chosen: null }); else if (state.area) go({ area: null }); };
+const toggleMore = () => { endPeek(); go({ more: !state.more }); $(".morebutton", $(state.flow ? "#flow" : "#info"))?.focus({ preventScroll: true }); };
+
+// Pointing at "Elaborate more" shows the elaboration for as long as the pointer is on the button or on what it opened.
+// The page is not drawn again for this, because that would replace the button under the pointer.
+let aimed = false, aimTimer, spot = "", closedHere = false;
+function peek(on) {
+  if (state.more || state.peek === on) return;
+  state.peek = on;
+  const host = $(state.flow ? "#flow" : "#info"), box = $(".deeper", host);
+  if (!box) return;
+  box.hidden = !on; $(".morebutton", host).classList.toggle("peek", on);
+  if (state.flow) view.resize();
+}
+// A short wait before opening, so that passing over the button shows nothing, and a longer one before closing, to cross the gap.
+function aim(on) {
+  if (on === aimed) return;
+  aimed = on; clearTimeout(aimTimer); aimTimer = setTimeout(() => peek(on), on ? 120 : 300);
+}
+// Closing it by hand must not bring it straight back while the pointer still rests on the button.
+function endPeek() { clearTimeout(aimTimer); aimed = state.peek = false; closedHere = !!$(".morebutton:hover"); }
+document.addEventListener("pointermove", (e) => {
+  // A finger cannot point without pressing, and a held button means that text is being selected.
+  if (e.pointerType === "touch" || e.buttons) return;
+  // A browser may also report a move when only the page moved. A button that lands under the pointer was not pointed at.
+  const now = e.screenX + "," + e.screenY;
+  if (now === spot) return;
+  spot = now;
+  const button = e.target.closest?.(".morebutton");
+  if (!button) closedHere = false;
+  aim(!document.body.classList.contains("picking") && (button ? !closedHere : state.peek && !!e.target.closest?.(".deeper")));
+});
+document.documentElement.addEventListener("pointerleave", () => aim(false));
+
+const back = () => { if (state.more) toggleMore(); else if (state.peek) { peek(false); endPeek(); } else if (state.flow) go({ flow: null }); else if (state.chosen) go({ chosen: null }); else if (state.area) go({ area: null }); };
 
 // For pasting into a conversation, so that a change can start from the right place in the code.
 async function copyReference(step) {
@@ -82,7 +114,7 @@ function drawInfo() {
   const inside = !state.area && isPlace && state.areas[id], asked = ask.about(full);
   const uses = isPlace ? c.flows.filter((f) => f.steps.some((s) => s.at === id || (kind === "part" && partIdOf(c, s.at) === id))) : [];
   info.replaceChildren(
-    el("div", { "data-el": key }, el("h1", {}, x.name), kind === "part" && el("p", { class: "src" }, ROLES[x.role]), el("p", {}, rich(c, x.line), x.why && [" ", ...rich(c, x.why)]), x.more && moreButton(state.more, toggleMore), x.more && state.more && el("div", { class: "deeper" }, moreText(c, x.more)), sourceLink(state, x.anchor)),
+    el("div", { "data-el": key }, el("h1", {}, x.name), kind === "part" && el("p", { class: "src" }, ROLES[x.role]), el("p", {}, rich(c, x.line), x.why && [" ", ...rich(c, x.why)]), x.more && moreButton(state.more, state.peek, toggleMore), x.more && el("div", { class: "deeper" + (state.more ? "" : " peek"), hidden: !state.more && !state.peek }, moreText(c, x.more)), sourceLink(state, x.anchor)),
     el("div", {},
       el("div", { class: "row" }, inside && el("button", { class: "btn main", onclick: () => go({ area: id, flow: null, chosen: null }) }, "Go inside"), !state.viewing && el("button", { class: "btn", onclick: () => ask.openFor(full) }, "Ask about this"), el("button", { class: "btn", id: "unchoose", onclick: () => go({ chosen: null }) }, "Close")),
       asked.length > 0 && el("p", {}, el("button", { class: "link", onclick: () => ask.showPool(asked[asked.length - 1].id) }, asked.length === 1 ? "1 question about this" : `${asked.length} questions about this`)),
@@ -109,7 +141,7 @@ function render(moved) {
   $("#map").hidden = $("#info").hidden = !!flow; $("#flow").hidden = !flow; $("#foot").hidden = !!flow;
   drawTop(c, flow);
   if (!flow) drawFoot(c);
-  if (flow) view = drawFlow($("#flow"), state, c, flow, { step: state.step, choices: choicesFor(flow), moved, more: state.more, onMore: toggleMore, onCopy: copyReference, onStep: toStep, onMap: () => go({ flow: null }),
+  if (flow) view = drawFlow($("#flow"), state, c, flow, { step: state.step, choices: choicesFor(flow), moved, more: state.more, peek: state.peek, onMore: toggleMore, onCopy: copyReference, onStep: toStep, onMap: () => go({ flow: null }),
     onChoice: (w, value) => { const choices = choicesFor(flow), first = flow.steps.findIndex((s) => s.when && w.id in s.when); choices[w.id] = value; go({ more: false, step: Math.max(0, visibleSteps(flow, choices).findIndex((s) => flow.steps.indexOf(s) >= first)) }, true); } });
   else { drawInfo(); view = drawMap($("#map"), c, { chosen: state.chosen, canOpen: (id) => !state.area && !!state.areas[id], onChoose: (key) => go({ chosen: key }) }); }
   ask.draw(); tour?.draw();

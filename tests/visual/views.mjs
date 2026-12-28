@@ -10,6 +10,8 @@ const VIEWS = [
   ["hover-part", "the mouse on a part", (p) => p.hover('#map [data-el="part:db"]')],
   ["hover-flow", "the mouse on a flow's button", (p) => p.hover('.flowbutton[data-el="flow:order"]')],
   ["hover-next", "the mouse on Next", (p) => p.hover("#next"), { hash: "#/order" }],
+  ["hover-more", "the mouse on a step's Elaborate more", async (p) => { await p.hover(".card.now .morebutton"); await p.waitForTimeout(300); }, { hash: "#/order/2" }],
+  ["hover-more-part", "the mouse on a part's Elaborate more", async (p) => { await p.click('#map [data-el="part:backend"]'); await p.hover("#info .morebutton"); await p.waitForTimeout(300); }],
   ["focus", "the keyboard's focus on the first button", (p) => p.keyboard.press("Tab")],
   ["select", "selecting something to ask about", async (p) => { await p.click("#pick"); await p.hover('#map [data-el="part:cards"]'); }],
   ["ask", "a question about two parts", async (p) => { await p.click("#pick"); await p.click('#map [data-el="part:cards"]'); await p.click('#map [data-el="part:db"]', { modifiers: ["Shift"] }); await p.fill("#asktext", "What if both are slow?"); }],

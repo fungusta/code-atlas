@@ -22,7 +22,7 @@ function measure() {
     return pts.slice(1).map((p, i) => ({ l: Math.min(p[0], pts[i][0]), r: Math.max(p[0], pts[i][0]), t: Math.min(p[1], pts[i][1]), b: Math.max(p[1], pts[i][1]) }));
   };
   const hits = (s, b, inset = 4) => s.r > b.l + inset && s.l < b.r - inset && s.b > b.t + inset && s.t < b.b - inset;
-  const cutOff = all(".head b,.head span,.piece,.lanehead,.card,.btn,.copy,.turn button,#home,#trail h1,.whatif,#tools button").filter((n) => shown(n) && (n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== "inline")).map((n) => rect(n).name);
+  const cutOff = all(".head b,.head span,.piece,.lanehead,.card,.btn,.copy,.morebutton,.turn button,#home,#trail h1,.whatif,#tools button").filter((n) => shown(n) && (n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== "inline")).map((n) => rect(n).name);
   const scale = (() => { const s = document.querySelector(".sheet"); return s && shown(s) ? new DOMMatrix(getComputedStyle(s).transform).a : 1; })();
   let smallest = { px: 99 };
   for (const n of all("body *")) {

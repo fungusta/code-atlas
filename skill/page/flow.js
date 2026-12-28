@@ -16,7 +16,7 @@ function whatIfControl(w, value, wrong, onPick) {
   return el("div", { class: "whatif" }, el("b", {}, w.question), el("div", { class: "options" }, w.options.map((o, i) => el("button", { "aria-pressed": String(value === i), class: wrong(i) ? "wrong" : "", onclick: () => onPick(i) }, o))));
 }
 
-export function drawFlow(host, state, content, flow, { step, choices, moved, more, onMore, onStep, onChoice, onCopy, onMap }) {
+export function drawFlow(host, state, content, flow, { step, choices, moved, more, peek, onMore, onStep, onChoice, onCopy, onMap }) {
   const steps = visibleSteps(flow, choices), partAt = (id) => partIdOf(content, id);
   const { senders, parts: used } = routeOf(content, steps);
   if (held.flow !== flow.id) held = { flow: flow.id, at: {} };
@@ -46,11 +46,11 @@ export function drawFlow(host, state, content, flow, { step, choices, moved, mor
     const place = placeOf(content, s.at), now = i === step, col = cols.findIndex((p) => p.id === partAt(s.at));
     grid.append(el("div", { class: `card ${now ? "now" : i < step ? "past" : "later"}${s.bad ? " bad" : ""}`, "data-el": `step:${flow.id}:${s.id}`, style: { gridRow: row++, gridColumn: col + 1 }, onclick: () => { if (!now) onStep(i); } },
       el("button", { class: "title", "aria-current": now && "step" }, el("span", { class: "where" }, `${i + 1}. ${place.name}`), el("b", {}, s.title)),
-      now && el("p", {}, rich(content, s.text)), now && s.more && moreButton(more, onMore), now && sourceLink(state, s.anchor || place.anchor, true),
+      now && el("p", {}, rich(content, s.text)), now && s.more && moreButton(more, peek, onMore), now && sourceLink(state, s.anchor || place.anchor, true),
       now && copyButton("step", () => onCopy(s)), now && stepButtons(i, steps.length - 1, onStep, onMap)));
   });
   // A column is too narrow for this much text, so it pops up beside the card, over the other columns.
-  const shown = steps[step], deeper = more && shown.more && el("div", { class: "deeper" + (shown.bad ? " bad" : ""), "data-el": `step:${flow.id}:${shown.id}` }, closeButton(onMore), moreText(content, shown.more));
+  const shown = steps[step], deeper = shown.more && el("div", { class: "deeper" + (more ? "" : " peek") + (shown.bad ? " bad" : ""), hidden: !more && !peek, "data-el": `step:${flow.id}:${shown.id}` }, closeButton(onMore), moreText(content, shown.more));
   if (deeper) grid.append(deeper);
   // A sender that did nothing while other steps happened leaves a dotted line. The key below the steps explains it.
   const waited = steps.some((s, i) => i && senders[i] !== partAt(s.at) && partAt(steps[i - 1].at) !== senders[i]), started = steps.some((s, i) => i && s.starts);
@@ -119,10 +119,11 @@ export function drawFlow(host, state, content, flow, { step, choices, moved, mor
 
   // Beside the card, on the side its arrow does not come from. If only the arrow's side has room, it starts below the arrow.
   // Where neither side has room, as in a narrow window, it goes under the card.
+  // It always reaches the height of its button, so that the pointer can go straight across to it, and is moved up if it would end below the window.
   function seat() {
-    if (!deeper) return;
+    if (!deeper || deeper.hidden) { grid.style.minHeight = ""; return; }
     const GAP = 14, EDGE = 12, zero = grid.getBoundingClientRect(), view = lanes.getBoundingClientRect(), r = $(".card.now", grid).getBoundingClientRect();
-    const card = { l: r.left - zero.left, r: r.right - zero.left, t: r.top - zero.top, b: r.bottom - zero.top };
+    const card = { l: r.left - zero.left, r: r.right - zero.left, t: r.top - zero.top, b: r.bottom - zero.top }, press = $(".morebutton", grid).getBoundingClientRect(), button = (press.top + press.bottom) / 2 - zero.top;
     const least = view.left - zero.left + EDGE, most = view.left - zero.left + lanes.clientWidth - EDGE, room = { left: card.l - GAP - least, right: most - card.r - GAP };
     const at = (id) => cols.findIndex((p) => p.id === id), from = Math.sign(at(senders[step]) - at(partAt(shown.at))), arrow = from < 0 ? "left" : from > 0 ? "right" : "";
     const free = arrow === "right" ? "left" : "right", other = free === "left" ? "right" : "left", side = room[free] >= 340 || room[free] >= room[other] ? free : other;
@@ -132,17 +133,18 @@ export function drawFlow(host, state, content, flow, { step, choices, moved, mor
     // Never lower than the page itself ends, so that opening it does not make the page longer unless it has to.
     grid.style.minHeight = `max(100%, ${(beside ? head : card.b + 8) + tall + foot}px)`;
     const top = beside ? card.t + (side === arrow ? TURN + 12 : 0) : card.b + 8;
-    const y = beside ? Math.max(head, Math.min(top, grid.offsetHeight - foot - tall)) : top;
+    const low = Math.min(grid.offsetHeight, view.bottom - zero.top) - foot - tall;
+    const y = beside ? Math.max(head, button + 24 - tall, Math.min(top, low)) : top;
     deeper.className = deeper.className.replace(/ (left|right|under)$/, "") + " " + (beside ? side : "under");
     deeper.style.left = (beside ? (side === "right" ? card.r + GAP : card.l - GAP - width) : Math.max(least, Math.min(card.l, most - width))) + "px";
     deeper.style.top = y + "px";
-    deeper.style.setProperty("--tip", Math.max(12, Math.min(card.t + TURN + (side === arrow ? 24 : 0) - y, tall - 30)) + "px");
+    deeper.style.setProperty("--tip", Math.max(12, Math.min(button - 9 - y, tall - 30)) + "px");
   }
   join(moved);
   seat();
-  const now = $(".card.now", grid)?.getBoundingClientRect(), view = lanes.getBoundingClientRect(), box = deeper && deeper.getBoundingClientRect();
-  // Bring all of an elaboration into view, but never at the cost of the step it belongs to.
-  if (box) { const top = Math.min(now.top, box.top) - view.top - 48; lanes.scrollTop += top < 0 ? top : Math.min(top, Math.max(0, Math.max(now.bottom, box.bottom) - view.bottom + 68)); }
+  const now = $(".card.now", grid)?.getBoundingClientRect(), view = lanes.getBoundingClientRect(), box = more && deeper && deeper.getBoundingClientRect();
+  // Bring all of an elaboration into view, but never at the cost of the step it belongs to. One that was peeked at is mostly in view already, and then nothing moves.
+  if (box) { const top = Math.min(now.top, box.top) - view.top - 48; lanes.scrollTop += top < 0 ? top : Math.min(top, Math.max(0, box.bottom - view.bottom + 68)); }
   else if (now && (now.bottom > view.bottom - 100 || now.top < view.top + 60)) lanes.scrollTo({ top: lanes.scrollTop + now.top - view.top - view.height * .4, behavior: moved && !calm.matches && !document.hidden ? "smooth" : "auto" });
   return { resize: () => { join(false); seat(); } };
 }
