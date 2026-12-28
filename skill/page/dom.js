@@ -36,8 +36,8 @@ export function rich(content, text) {
   return [...out, ...coded(text.slice(from))];
 }
 
-// An elaboration stays closed until someone asks for it.
-export const moreButton = (open, onToggle) => el("button", { class: "link morebutton", "aria-expanded": String(open), onclick: onToggle }, open ? "Show less" : "Elaborate more");
+// An elaboration stays closed until someone asks for it. Pointing at the button gives a peek, and pressing it keeps the elaboration open.
+export const moreButton = (open, peek, onToggle) => el("button", { class: "morebutton" + (peek ? " peek" : ""), "aria-expanded": String(open), onclick: onToggle }, open ? "Show less" : "Elaborate more", icon("M5 8L10 13L15 8"));
 export const closeButton = (onClose) => el("button", { class: "close ui", "aria-label": "Close", title: "Close (Esc)", onclick: onClose }, icon("M5 5L15 15M15 5L5 15"));
 export const moreText = (content, more) => paragraphsOf(more).map(({ name, text, from }) => el("div", {}, el("b", {}, name), el("p", {}, rich(content, text)), from && el("p", { class: "src", title: `“${from.quote}”` }, "Given in ", ...breakable(givenIn(from)))));
 

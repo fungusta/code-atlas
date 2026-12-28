@@ -101,6 +101,7 @@ Step 1 comes first because automatic layout is the biggest unknown. If it doesn'
 - **Only Parts have a colour** (2026-12-28): each Flow had one too, from similar shades, so a Flow looked as if it belonged to a Part it never goes through. The path taken in a Flow is now dark, like a lit-up Connection on the Map.
 - **Ways out of a Flow** (2026-12-28): the last step has "Return to map" beside "Back". The browser's Back button goes from a Flow to the Map; the steps of a Flow count as one page, or leaving it would take a press for every step.
 - **The whole Map is always shown** (2026-12-28): it used to stop shrinking at 60% to stay readable, which cut it off in a small window. Below that size there is now a "Zoom in" button.
+- **A peek at an Elaboration** (2026-12-28): pointing at "Elaborate more" shows it until the pointer leaves, and pressing keeps it open. The button is no longer an underlined word, which looked like a link to somewhere else.
 
 ## Left for later
 
